@@ -1,0 +1,78 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "aa037e02-038f-4733-9a0e-5896b401e49d",
+  "prevId": "00000000-0000-0000-0000-000000000000",
+  "tables": {
+    "guests": {
+      "name": "guests",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "rsvp": {
+          "name": "rsvp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vote": {
+          "name": "vote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "token_hash_format": {
+          "name": "token_hash_format",
+          "value": "length(\"guests\".\"token_hash\") = 64 AND \"guests\".\"token_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "name_length": {
+          "name": "name_length",
+          "value": "length(\"guests\".\"name\") <= 40"
+        },
+        "rsvp_choices": {
+          "name": "rsvp_choices",
+          "value": "\"guests\".\"rsvp\" IN ('yes', 'no')"
+        },
+        "vote_choices": {
+          "name": "vote_choices",
+          "value": "\"guests\".\"vote\" IN ('cinnamon', 'cote')"
+        },
+        "attending_to_vote": {
+          "name": "attending_to_vote",
+          "value": "\"guests\".\"vote\" IS NULL OR \"guests\".\"rsvp\" = 'yes'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}
