@@ -1,10 +1,15 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import type { ReactNode } from "react";
 import { restaurants, type Diet, type Meal, type Venue } from "./restaurantMenus";
 import styles from "./menu.module.css";
 
 type ComparisonProps = {
+  venue: Venue | null;
+  onOpen: (venue: Venue) => void;
+  onClose: () => void;
+  feedback: ReactNode;
   vote: Venue | null;
   counts: Record<Venue, number>;
   busy: boolean;
@@ -34,72 +39,68 @@ function MealSuggestion({ meal }: { meal: Meal }) {
   );
 }
 
-export default function MenuComparison({ vote, counts, busy, onVote }: ComparisonProps) {
+export default function MenuComparison({ venue, onOpen, onClose, vote, counts, busy, onVote, feedback }: ComparisonProps) {
   const [diet, setDiet] = useState<Diet>("vegetarian");
-
-  return (
-    <section className={styles.poll} aria-labelledby="poll-title">
-      <div className={styles.intro}>
-        <h2 id="poll-title" tabIndex={-1}>Help us choose where to celebrate.</h2>
-        <p>Which table would you pick for Jadzia? We’re aiming for £50 per person. You can change your vote anytime.</p>
+  const dialog = useRef<HTMLDialogElement>(null);
+  useEffect(() => {
+    const element = dialog.current;
+    if (!element) return;
+    if (venue && !element.open) element.showModal();
+    if (!venue && element.open) element.close();
+    if (venue) element.scrollTop = 0;
+  }, [venue]);
+  const restaurant = restaurants.find(item => item.id === venue);
+  const meals = restaurant?.meals[diet] ?? [];
+  const selected = venue !== null && vote === venue;
+  return <dialog ref={dialog} className={styles.dialog} aria-labelledby="menu-name"
+    onCancel={event => { event.preventDefault(); onClose(); }}
+    onClick={event => {if(event.target === event.currentTarget) {
+      const rect = event.currentTarget.getBoundingClientRect();
+      if (event.clientX < rect.left || event.clientX > rect.right || event.clientY < rect.top || event.clientY > rect.bottom) onClose();
+    }}}>
+    {restaurant && <div className={styles.poll}>
+      <div className={styles.toolbar}>
+        <strong>Dinner menus</strong>
+        <button type="button" onClick={onClose} autoFocus>Back to the table <span aria-hidden="true">×</span></button>
       </div>
-
-      <div className={styles.menuBar}>
-        <fieldset className={styles.filters}>
-          <legend>Show meal ideas</legend>
-          <div className={styles.segment}>
-            {(["vegetarian", "nonvegetarian"] as const).map((choice) => (
-              <label key={choice} className={diet === choice ? styles.active : undefined}>
-                <input name="meal-preference" type="radio" value={choice} checked={choice === diet} onChange={() => setDiet(choice)} />
-                {choice === "vegetarian" ? "Vegetarian" : "Meat & fish"}
-              </label>
-            ))}
+      <nav aria-label="Choose a restaurant menu" className={styles.tabs}>
+        {restaurants.map(item=><button key={item.id} type="button" onClick={()=>onOpen(item.id)} aria-pressed={item.id===venue}>{item.name}</button>)}
+      </nav>
+      <div className={styles.spread}>
+        <div className={styles.flyleaf}>
+          <img className={styles.photo} src={restaurant.photo} alt={restaurant.photoAlt} width={940} height={552}/>
+          <div className={styles.info}>
+            <p className={styles.cuisine}>{restaurant.cuisine}</p>
+            <h2 id="menu-name">{restaurant.name}</h2>
+            <a className={styles.address} href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(restaurant.name+", "+restaurant.address)} target="_blank" rel="noreferrer">{restaurant.address}</a>
+            <div className={styles.voteRow}>
+              <button type="button" aria-label={selected ? "Your vote is for "+restaurant.name : "Vote for "+restaurant.name} aria-pressed={selected}
+                disabled={busy} onClick={()=>onVote(restaurant.id)} className={selected?styles.voted:styles.vote}>
+                {selected ? "✓ Your choice" : "Vote for this table"}
+              </button>
+              <span className={styles.tally} aria-live="polite" aria-atomic="true">{counts[restaurant.id]} {counts[restaurant.id]===1?"vote":"votes"}</span>
+            </div>
+            {feedback}
+            <p className={styles.sweet}><strong>Birthday dessert</strong>{restaurant.sweet}</p>
+            <div className={styles.links}><a href={restaurant.menuUrl} target="_blank" rel="noreferrer">À la carte menu</a><a href={restaurant.branchUrl} target="_blank" rel="noreferrer">Restaurant</a></div>
           </div>
-        </fieldset>
-        <p className={styles.pricing}>Includes estimated 12.5% discretionary service. Drinks are extra.</p>
+        </div>
+        <div className={styles.food}>
+          <h3>À la carte</h3>
+          <p className={styles.budget}>Three courses, aiming for £50 per person.</p>
+          <fieldset className={styles.filters}><legend>Show meal ideas</legend><div className={styles.segment}>
+            {(["vegetarian","nonvegetarian"] as const).map(choice=><label key={choice} className={diet===choice?styles.active:undefined}>
+              <input type="radio" name="meal-preference" value={choice} checked={diet===choice} onChange={()=>setDiet(choice)}/>
+              {choice==="vegetarian"?"Vegetarian":"Meat & fish"}</label>)}
+          </div></fieldset>
+          <MealSuggestion meal={meals[0]}/>
+          <details key={restaurant.id+diet} className={styles.details}><summary>More meal ideas <span aria-hidden="true" className={styles.plus}/></summary>
+            {meals.slice(1).map(meal=><MealSuggestion key={meal.label} meal={meal}/>)}
+          </details>
+          <p className={styles.pricing}>Includes estimated 12.5% discretionary service. Drinks are extra.</p>
+          <p className={styles.bottomNote}>Prices and availability can change. We’ll confirm the restaurant and time once we’ve chosen together.</p>
+        </div>
       </div>
-
-      <div className={styles.cards}>
-        {restaurants.map((restaurant) => {
-          const selected = vote === restaurant.id;
-          const meals = restaurant.meals[diet];
-          const votes = counts[restaurant.id];
-          const mapQuery = encodeURIComponent(restaurant.name + ", " + restaurant.address);
-          return (
-            <article key={restaurant.id} className={styles.card} aria-labelledby={restaurant.id + "-title"}>
-              <img className={styles.photo} src={restaurant.photo} alt={restaurant.photoAlt} loading="lazy" width={940} height={552} />
-              <div className={styles.cardBody}>
-                <p className={styles.cuisine}>{restaurant.cuisine}</p>
-                <h3 id={restaurant.id + "-title"}>{restaurant.name}</h3>
-                <a className={styles.address} href={"https://www.google.com/maps/search/?api=1&query=" + mapQuery} target="_blank" rel="noreferrer">
-                  <svg aria-hidden="true" width="15" height="17" viewBox="0 0 20 22" fill="none" stroke="currentColor" strokeWidth="1.5">
-                    <path d="M17 8.5c0 5.1-7 11.5-7 11.5S3 13.6 3 8.5a7 7 0 1 1 14 0Z" /><circle cx="10" cy="8.5" r="2.4" />
-                  </svg>
-                  {restaurant.address}
-                </a>
-                <div className={styles.voteRow}>
-                  <button type="button" aria-label={selected ? "Your vote is for " + restaurant.name : "Vote for " + restaurant.name} aria-pressed={selected} disabled={busy} onClick={() => onVote(restaurant.id)} className={selected ? styles.voted : styles.vote}>
-                    {selected && <span aria-hidden="true">✓ </span>}
-                    {selected ? "Your choice" : "Vote for this table"}
-                  </button>
-                  <span className={styles.tally} aria-live="polite" aria-atomic="true">{votes} {votes === 1 ? "vote" : "votes"}<span className={styles.srOnly}> for {restaurant.name}</span></span>
-                </div>
-                <MealSuggestion meal={meals[0]} />
-                <details key={diet} className={styles.details}>
-                  <summary>More meal ideas <span aria-hidden="true" className={styles.plus} /></summary>
-                  {meals.slice(1).map((meal) => <MealSuggestion key={meal.label} meal={meal} />)}
-                </details>
-                <p className={styles.sweet}><strong>Birthday dessert</strong> {restaurant.sweet}</p>
-                <div className={styles.links}>
-                  <a href={restaurant.menuUrl} target="_blank" rel="noreferrer">À la carte menu</a>
-                  <a href={restaurant.branchUrl} target="_blank" rel="noreferrer">Restaurant</a>
-                </div>
-              </div>
-            </article>
-          );
-        })}
-      </div>
-      <p className={styles.bottomNote}>Menu prices and table availability may change. We’ll confirm the time and restaurant once we’ve chosen together.</p>
-    </section>
-  );
+    </div>}
+  </dialog>;
 }

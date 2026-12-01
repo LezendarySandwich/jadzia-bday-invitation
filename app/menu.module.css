@@ -81,3 +81,23 @@
   .cardBody { padding: 15px; }
   .poll .courses { gap: 4px 9px; }
 }
+.dialog{padding:0;border:1px solid #925a60;border-radius:3px;max-height:88svh;width:min(840px,calc(100% - 30px));max-width:none;color:#522e37;background:#fff6e8;box-shadow:4px 5px 0 #dbc9af,5px 6px 0 #9b786e,6px 8px 0 #f3d9c6,0 20px 70px #2a162c73}
+.dialog::backdrop{background:#3d1f2b99}
+.dialog .poll{margin:0;padding:0;max-width:none;width:100%;color:#4d3037}
+.toolbar{position:sticky;top:0;z-index:2;display:flex;align-items:center;justify-content:space-between;gap:8px;padding:7px 18px;background:#613243;color:#fff5e9}
+.toolbar strong{font:italic 500 1.4rem/1 var(--serif)}
+.toolbar button{display:flex;align-items:center;gap:9px;border:0;background:transparent;color:inherit;font-size:.87rem;min-height:37px}
+.toolbar button span{font-size:1.45rem}
+.tabs{display:flex;justify-content:center;gap:5px;background:#f7e3d7;border-bottom:1px solid #c9a297;padding:8px}
+.tabs button{color:#66414c;border:1px solid transparent;padding:7px 10px;min-height:38px;border-radius:2px;background:none;font-size:.875rem;line-height:1.2}
+.tabs button[aria-pressed=true]{background:#fff8ee;border-color:#b88689;color:#69263d}
+.spread{display:grid;grid-template-columns:1fr 1fr;align-items:stretch}
+.flyleaf{min-width:0;background:linear-gradient(90deg,transparent 93%,#ab927b24),#f6e7d9;border-right:1px solid #ceb3a5}
+.dialog .photo{aspect-ratio:1.9}.info,.food{padding:22px clamp(15px,3vw,30px)}
+.food{min-width:0;background:linear-gradient(90deg,#cfbbaa40,transparent 7%),#fff8ec}
+.info h2{font:600 clamp(1.9rem,3.5vw,2.8rem)/.99 var(--serif);margin:7px 0 10px;text-wrap:balance}
+.food h3{font:italic 500 2.65rem/1 var(--serif);margin:0}
+.poll .budget{margin:6px 0 16px;font-size:.94rem}.food .filters{margin-bottom:16px}
+.poll .pricing,.poll .bottomNote{margin:13px 0 0;text-align:left;font-size:.875rem}
+.poll .sweet strong{display:block}.vote,.voted{min-height:44px}
+@media(max-width:660px){.dialog{width:calc(100% - 18px);max-height:90svh}.spread{grid-template-columns:1fr}.flyleaf{border-right:0;border-bottom:1px solid #c8a899}.dialog .photo{aspect-ratio:2.45}.food,.info{padding:16px 19px}.tabs{padding:5px;gap:3px}.tabs button{padding:6px 9px}.toolbar{padding:5px 13px}.info h2{font-size:2.1rem}.food h3{font-size:2.2rem}.voteRow{margin:12px 0}.poll .sweet{margin-top:10px}.links{margin-top:8px}}

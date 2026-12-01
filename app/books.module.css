@@ -1,0 +1,116 @@
+.pair {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: clamp(11px, 4%, 23px);
+  width: min(100%, 408px);
+  margin-inline: auto;
+  padding: 8px 6px 14px;
+  isolation: isolate;
+  box-sizing: border-box;
+}
+.book {
+  position: relative;
+  display: grid;
+  min-width: 0;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  border-radius: 2px 4px 4px 2px;
+  background: var(--edge);
+  color: var(--print);
+  text-align: center;
+  font: inherit;
+  cursor: pointer;
+  box-shadow: 1px 1px 0 var(--edge), 2px 2px 0 #f5e4cb, 2.6px 3px 0 #a08e7c, 3.4px 4px 0 #e7d2bb, 4px 5px 0 var(--edge), 4px 7px 5px #4c363b40, 6px 13px 12px -5px #4c363b45;
+  transform: perspective(650px) rotateY(6deg) rotateZ(-2deg);
+  container-type: inline-size;
+}
+.cinnamon {
+  --cover: #e6aa8e;
+  --print: #502d28;
+  --edge: #9a6452;
+  --detail: #a26452;
+}
+.cote {
+  --cover: #cfdbc4;
+  --print: #2a453c;
+  --edge: #829580;
+  --detail: #809481;
+  transform: perspective(650px) rotateY(-5deg) rotateZ(2.4deg);
+}
+.face {
+  display: grid;
+  padding: 7px 6px 7px 10px;
+  border: 1px solid var(--edge);
+  border-radius: inherit;
+  background:
+    linear-gradient(90deg, #6546372e, transparent 2.8%, #fffbde5c 4.3%, #5d49352a 5.2%, transparent 7.2%),
+    repeating-linear-gradient(110deg, transparent 0 2px, #fff7e810 2.5px 3px, transparent 3.6px 6px), var(--cover);
+}
+.border {
+  position: relative;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: space-between;
+  min-height: 162px;
+  min-height: clamp(162px, 139cqi, 252px);
+  gap: 3px;
+  padding: 10px 2px 8px;
+  border: 1px solid var(--detail);
+}
+.cinnamon .border { border-radius: 20% 20% 2px 2px / 12% 12% 2px 2px; }
+.cote .border { outline: 1px solid var(--detail); outline-offset: -4px; border-radius: 15px 2px; }
+.motif {
+  display: block;
+  width: 26%;
+  min-width: 23px;
+  max-width: 57px;
+  opacity: .93;
+}
+.motif svg { display: block; width: 100%; height: auto; }
+.title { display: block; font: 600 20px/.95 var(--serif, Georgia, serif); font-size: clamp(17px, 17.5cqi, 33px); letter-spacing: -.035em; }
+.title span { display: block; }
+.cote .title span:first-child { font-size: 1.14em; font-style: italic; }
+.cote .title span:not(:first-child) { font-size: .85em; }
+.action { display: inline-block; margin-top: 5px; padding-top: 5px; border-top: 1px solid var(--detail); font: 600 11px/1.35 var(--sans, sans-serif); font-size: clamp(13px, 7.4cqi, 14px); }
+
+.book:hover .action { text-decoration: underline; text-underline-offset: .16em; }
+.book:focus-visible { outline: 3px solid #593459; outline-offset: 6px; }
+.ribbon {
+  position: absolute;
+  top: -3px;
+  right: 9px;
+  display: grid;
+  place-items: start center;
+  width: clamp(15px, 12cqi, 22px);
+  height: clamp(24px, 19cqi, 33px);
+  padding-top: 3px;
+  color: #442e52;
+  background: linear-gradient(90deg, #aa8bb3, #dbbfdf 28% 72%, #ba9ac2);
+  clip-path: polygon(0 0, 100% 0, 100% 100%, 50% 79%, 0 100%);
+  border-top: 2px solid #8b7396;
+}
+.ribbon svg { width: 70%; }
+
+.item { min-width: 0; text-align: center; display: flex; flex-direction: column; align-items: center; }
+.window {
+  display: block;
+  width: 78%;
+  aspect-ratio: 2.25;
+  overflow: hidden;
+  border: 1px solid var(--detail);
+  box-shadow: 0 0 0 2px var(--cover), 0 0 0 2.7px var(--detail);
+}
+.window img { width: 100%; height: 100%; display: block; object-fit: cover; }
+.cinnamon .window { border-radius: 45% 45% 2px 2px / 34% 34% 2px 2px; }
+.cote .window { border-radius: 49%; }
+.tally { display: inline-block; margin-top: 13px; color: #583e4e; font: 600 12px/1.3 var(--sans, sans-serif); }
+.srOnly { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+@media(prefers-reduced-motion:no-preference){
+  :global(.chairs-in) .item:first-child{animation:offer-left .72s cubic-bezier(.18,.7,.2,1) both}
+  :global(.chairs-in) .item:last-child{animation:offer-right .72s cubic-bezier(.18,.7,.2,1) both}
+}
+@keyframes offer-left{from{transform:perspective(600px) translate(-18%,-6%) rotateY(25deg) rotate(-8deg)}to{transform:none}}
+@keyframes offer-right{from{transform:perspective(600px) translate(18%,-6%) rotateY(-25deg) rotate(8deg)}to{transform:none}}

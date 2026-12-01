@@ -18,6 +18,6 @@ The shared invitation remembers each browser by a random 32-byte identifier. Onc
 
 ## Menu and image sources
 
-The branch photography comes from the official [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks) galleries. The invitation’s candlelit table is an original generated illustration. Font licences are in `public/fonts`.
+The branch photography comes from the official [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks) galleries. The landscape and portrait tablescapes and the draggable bentwood chair are original generated artwork. Guests can accept by pulling the chair towards the table, clicking it, or choosing the RSVP button. Font licences are in `public/fonts`.
 
-The meal data in `app/restaurantMenus.ts` uses per-meal food totals in pence. The UI adds estimated 12.5% discretionary service before rounding the per-person total. Both restaurant cards link to their branch and menu.
+The meal data in `app/restaurantMenus.ts` uses per-meal food totals in pence. The UI adds estimated 12.5% discretionary service before rounding the per-person total. Both restaurant menus link to their branch and menu.
