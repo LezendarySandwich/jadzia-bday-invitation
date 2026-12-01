@@ -18,12 +18,7 @@ a{color:inherit}
 .mast nav svg{width:17px;height:17px}
 main{padding-top:clamp(22px,3vw,42px)}
 .folio{display:grid;grid-template-columns:minmax(0,.91fr) minmax(0,1.09fr);max-width:1128px;width:calc(100% - clamp(40px,8vw,112px));margin:0 auto;box-shadow:0 12px 35px -17px #59374965,0 1px 3px #59374926;border:1px solid #cdb8be;background:var(--paper)}
-.painting{position:relative;min-height:0;background:#6d303b;overflow:hidden}
-.painting img{position:absolute;width:100%;height:100%;object-fit:cover;object-position:50% 48%;display:block}
-.art-lines{position:absolute;inset:12px;border:1px solid #f7d5b699;pointer-events:none}
-.art-lines:before,.art-lines:after{content:"";position:absolute;inset:3px;border:1px solid #f7d5b653}
-.art-lines:after{inset:auto;bottom:0;left:50%;width:7px;height:7px;transform:translate(-50%,50%) rotate(45deg);border:1px solid #ecccab;background:#91666d}
-.letter{background:radial-gradient(ellipse at 100% 100%,#fae1da70,transparent 58%),var(--paper);border-left:1px solid #b48c8d;display:flex;padding:12px;animation:arrive .52s ease-out both}
+.letter{background:radial-gradient(ellipse at 100% 100%,#fae1da70,transparent 58%),var(--paper);border-left:1px solid #b48c8d;display:flex;padding:12px;transform-origin:left center;animation:arrive .72s cubic-bezier(.2,.7,.18,1) both}
 .letter-inner{position:relative;border:1px solid #d9b8b8;width:100%;display:flex;align-items:center;flex-direction:column;justify-content:center;padding:clamp(25px,3.1vw,46px) clamp(24px,3.4vw,52px);text-align:center}
 .letter-inner:before,.letter-inner:after{position:absolute;line-height:12px;content:'✧';font-family:Georgia,serif;font-size:1rem;color:#a56b7b;background:#fff2e9;padding:0 5px;left:50%;transform:translateX(-50%)}
 .letter-inner:before{top:-6px}.letter-inner:after{bottom:-6px}
@@ -54,10 +49,10 @@ h1>span{display:block;font:500 clamp(2.05rem,3.6vw,3.15rem)/1 var(--serif);lette
 .response-panel{width:min(calc(100% - 40px),800px);margin:30px auto 0}.placecard{display:flex;justify-content:center;align-items:center;gap:18px;padding:22px clamp(16px,4vw,44px);background:#e3e9dc;border:1px solid #b6bfae;box-shadow:inset 0 0 0 4px #e3e9dc,inset 0 0 0 5px #c6cebd;overflow-wrap:anywhere}
 .placecard h2{font:500 clamp(1.7rem,3vw,2.4rem)/1.1 var(--serif);margin:0}.placecard p{margin:5px 0 0;color:#4d544d;font-size:.94rem}
 .place-ornament svg{width:54px;color:#78876f}.personal{display:flex;align-items:center;justify-content:center;flex-wrap:wrap;gap:7px;margin:7px 0;color:#685261;font-size:.875rem}.personal button{display:flex;align-items:center;gap:7px}.personal input{max-width:450px}
-.unfold{transform-origin:bottom center;animation:unfold .45s ease-out both}
+.unfold{transform-origin:bottom center;animation:unfold .78s cubic-bezier(.2,.65,.2,1) both}
 footer{text-align:center;color:#735b69;padding:25px 16px 30px;font-size:.82rem}footer svg{width:37px;height:23px;display:block;margin:0 auto 4px}footer p{margin:3px 0}footer strong{font-weight:600}
-@keyframes arrive{from{opacity:.85;transform:translateY(6px)}to{opacity:1;transform:none}}
-@keyframes unfold{from{transform:perspective(600px) rotateX(20deg);opacity:.8}to{transform:none;opacity:1}}
+@keyframes arrive{from{transform:perspective(1300px) rotateY(-11deg) translateY(5px)}to{transform:none}}
+@keyframes unfold{from{transform:perspective(650px) rotateX(70deg) translateY(5px)}72%{transform:perspective(650px) rotateX(5deg)}to{transform:perspective(650px) rotateX(9deg)}}
 @media(min-width:1450px){main{padding-top:48px}.letter-inner{padding-block:46px}}
 @media(max-width:850px) and (min-width:701px){.folio{width:calc(100% - 32px);grid-template-columns:.74fr 1fr}.letter-inner{padding:25px 16px}.when{gap:6px 12px}}
 @media(max-width:700px){.mast-inner{height:54px;padding-inline:16px}.wordmark{font-size:1.32rem;gap:6px}.wordmark svg{width:34px}.mast nav{gap:12px}.mast nav a{font-size:.8rem;gap:4px}.mast nav svg{width:15px}main{padding-top:14px}.folio{display:flex;flex-direction:column;width:calc(100% - 28px)}.painting{height:clamp(118px,28vw,178px)}.painting img{object-position:50% 25%}.art-lines{inset:7px}.letter{padding:8px;border-left:0;border-top:1px solid #b48c8d}.letter-inner{padding:21px clamp(12px,5vw,28px) 13px}.salutation{font-size:.75rem;gap:8px}.salutation span{width:24px}h1{margin-top:9px}h1 i{font-size:4.75rem}h1>span{font-size:2.35rem;margin-top:3px}.ribbon-divider{margin:7px 0 5px}.ribbon-divider svg{width:45px;height:27px}.note{font-size:1rem;line-height:1.45}.signature{font-size:1.65rem;margin:7px 0 12px}.when{font-size:.875rem;gap:5px 13px;padding:9px 0}.when small{font-size:.77rem;line-height:1.35}.rsvp{margin-top:12px}.actions{gap:8px}.actions button{padding:8px;min-height:44px}.name-details{margin-top:4px}.place-ornament svg{width:33px}footer{padding:19px 10px}}

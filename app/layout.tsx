@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import "./fonts.css";
 import "./globals.css";
+import "./stationery.css";
 
 export const metadata: Metadata = {
   metadataBase: new URL("https://jadzias-birthday-supper.patientpearl4.chatgpt.site"),

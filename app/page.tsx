@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useRef, useState } from "react";
 import MenuComparison from "./MenuComparison";
+import { PaperTheatre, SupperSetting, Seal } from "./PaperTheatre";
 import { Bow, Icon } from "./Ornaments";
 
 type Venue = "cinnamon" | "cote";
@@ -95,8 +96,8 @@ export default function Invitation() {
     <header className="mast"><div className="mast-inner"><a href="#invitation" className="wordmark"><Bow/>Jadzia’s birthday</a><nav aria-label="Invitation navigation"><a href="#invitation" aria-label="Invitation from Sanskar"><Icon name="mail"/>From Sanskar</a>{view.rsvp === "yes" && <a href="#poll-title">Dinner vote</a>}</nav></div></header>
     <main id="invitation">
       <section className="folio" aria-labelledby="title">
-        <div className="painting"><img src="/candlelit-table.webp" alt="A pink birthday cake, candlelit brass candlesticks and champagne coupes on a table draped with a lavender ribbon." width="1122" height="1402" fetchPriority="high"/><div className="art-lines" aria-hidden="true"/></div>
-        <div className="letter"><div className="letter-inner">
+        <PaperTheatre/>
+        <div className="letter"><div className="letter-inner"><Seal/>
           <div className="salutation"><span/> You’re invited <span/></div>
           <h1 id="title"><i>Jadzia’s</i><span>26th birthday dinner</span></h1>
           <div className="ribbon-divider"><span/><Bow/><span/></div>
@@ -110,7 +111,7 @@ export default function Invitation() {
           </div>
         </div></div>
       </section>
-      {view.rsvp && <section className="response-panel"><div className={'placecard '+(seatMoment?'unfold':'')} ref={receipt} tabIndex={-1}><div className="place-ornament"><Bow/></div><div><h2>{view.rsvp==="yes" ? (view.name ? view.name + ", we’ve saved you a seat." : "We’ve saved you a seat.") : "Thanks for letting me know."}</h2><p>{view.rsvp==="yes"?"Help pick the restaurant below. You can change your reply any time.":"We’ll miss you. If your plans change, you can update your reply above."}</p></div></div><div className="personal"><button onClick={copyLink}><Icon name="link"/>Copy my personal link</button><span role="status">{copied}</span>{manualLink && <input aria-label="Your private invitation link" value={manualLink} readOnly onFocus={e=>e.target.select()}/>}</div></section>}
+      {view.rsvp && <section className="response-panel"><div className={view.rsvp === "yes" ? "tablecloth" : "decline-slip"}>{view.rsvp === "yes" && <SupperSetting/>}<div className={'placecard '+(seatMoment?'unfold':'')} ref={receipt} tabIndex={-1}><div className="place-ornament"><Bow/></div><div><h2>{view.rsvp==="yes" ? (view.name ? view.name + ", we’ve saved you a seat." : "We’ve saved you a seat.") : "Thanks for letting me know."}</h2><p>{view.rsvp==="yes"?"Help pick the restaurant below. You can change your reply any time.":"We’ll miss you. If your plans change, you can update your reply above."}</p></div></div></div><div className="personal"><button onClick={copyLink}><Icon name="link"/>Copy my personal link</button><span role="status">{copied}</span>{manualLink && <input aria-label="Your private invitation link" value={manualLink} readOnly onFocus={e=>e.target.select()}/>}</div></section>}
       {view.rsvp === "yes" && <div className="comparison"><MenuComparison vote={view.vote} counts={view.counts} busy={busy} onVote={vote=>save({vote})}/>{retry && "vote" in retry && feedback}</div>}
     </main>
     <footer><Bow/><p>With love from <strong>Sanskar Mani.</strong></p><p>Designed with a little help from ChatGPT.</p></footer>
