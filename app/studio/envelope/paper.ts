@@ -81,7 +81,7 @@ export function foldedPaper() {
   flap.add(fleuron(emboss));
   const address = new T.Mesh(lettering("For you",1.27,.005),textMat);address.position.set(.018,-.848,.124);address.rotation.z=.043;
   back.add(address);
-  const sender=printLine("FROM SANSKAR MANI",1.29,'600 70px "DM Sans", Arial, sans-serif',12);
+  const sender=printLine("FROM JADZIA",.90,'600 70px "DM Sans", Arial, sans-serif',12);
   sender.position.set(.01,-1.20,.122);back.add(sender);
   return {back,flap,foldShadow,waxShadow};
 }

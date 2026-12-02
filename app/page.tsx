@@ -257,23 +257,23 @@ export default function Invitation() {
               <summary className="entry-summary" role="button" aria-label="Open invitation"
                 onClick={event => { event.preventDefault(); breakSeal(); }}>
                 <span className="seal-prompt">
-                  <span className="night-kicker">From Sanskar Mani</span>
+                  <span className="night-kicker">From Jadzia</span>
                   <span className="break-seal">Open invitation</span>
                 </span>
               </summary>
               <div className="unfolded">
                 <div ref={sheet} className="letter-travel">
-                  <article data-letter-stock className="letter" aria-label="A letter from Sanskar">
+                  <article data-letter-stock className="letter" aria-label="A letter from Jadzia">
                     <header className="letterhead">
-                      <span>Sanskar Mani</span><span>East London</span>
+                      <span>Jadzia</span><span>East London</span>
                     </header>
                     <h1 ref={title} tabIndex={-1} className="salutation">You&apos;re Invited to my 26th birthday dinner!</h1>
                     <p>I’d love you to join me for <em>Jadzia’s 26th birthday dinner</em> on <time dateTime="2026-12-12T20:00:00Z">Saturday 12 December 2026</time>, around 8 pm in East London.</p>
                     <p>Come dress up, share a meal and celebrate Jadzia with us. There’ll be ten around the table, and I’d love you to be one of them.</p>
-                    <p className="letter-signoff">Love, <span>Sanskar</span></p>
+                    <p className="letter-signoff">Love, <span>Jadzia</span></p>
                   </article>
                 </div>
-                <form className="letter-response" aria-label="Reply to Sanskar"
+                <form className="letter-response" aria-label="Reply to Jadzia"
                   onSubmit={event => {
                     event.preventDefault();
                     if (disabled) return;
@@ -404,7 +404,7 @@ export default function Invitation() {
               <p className="paper-kicker">
                 {v.rsvp === "yes" && v.seat
                   ? "Seat " + v.seat + " · East London"
-                  : "A note from Sanskar"}
+                  : "A note from Jadzia"}
               </p>
               <h1 ref={title} tabIndex={-1}>
                 {v.rsvp === "yes"
@@ -425,7 +425,7 @@ export default function Invitation() {
               ) : (
                 <>
                   <p className="reply-note">Thanks for letting me know.</p>
-                  <p className="signature">Love, Sanskar</p>
+                  <p className="signature">Love, Jadzia</p>
                 </>
               )}
               <p className="event-line">
