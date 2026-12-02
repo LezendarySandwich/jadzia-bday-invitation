@@ -30,3 +30,7 @@ The envelope, wax fragments, glass sculpture, candlesticks and table are geometr
 The walnut tabletop, upholstery and napkins use locally hosted albedo and normal maps derived from [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer), [Leather Red 02](https://polyhaven.com/a/leather_red_02) and [Rough Linen](https://polyhaven.com/a/rough_linen). Poly Haven releases these textures under [CC0](https://polyhaven.com/license).
 
 Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displayed totals add estimated 12.5% discretionary service before rounding each person’s share.
+
+## Host guest list
+
+Open `/admin` and sign in with the site owner's ChatGPT account to view current replies. The server checks the Sites-authenticated identity against the `RSVP_ADMIN_EMAIL` runtime secret before reading names, RSVP statuses and seat numbers.
