@@ -1,6 +1,8 @@
 # Jadzia’s 26th birthday dinner
 
-A dinner invitation from Sanskar Mani. A custom WebGL fragment shader lights the burgundy velvet behind a cotton-paper envelope. Breaking its wax seal opens the letter with a damped spring. Choosing a seat or personalising a place card brings a single editorial table into view. Selecting a seat saves the RSVP. Guests can write or draw on their place card, save it, and vote for a restaurant. Sound is opt-in.
+A Three.js birthday invitation from Sanskar Mani. The envelope floats in an obsidian studio alongside a refractive glass sculpture. Breaking the wax seal opens the letter. Its reverse accepts calligraphy or fountain-pen strokes. At the orbitable supper table, each of the ten tapers represents one seat. Choosing a candle saves the RSVP and places the guest’s folded card beside it. Guests can return to their card, change seats or vote for a restaurant.
+
+The renderer caps pixel ratio at two. On software WebGL, it reuses stationary geometry and simplifies glass during motion. Reduced motion skips the camera flight and opening choreography. The guest controls, RSVP and signing also work when WebGL is unavailable.
 
 ## Run locally
 
@@ -21,6 +23,6 @@ An accepted guest can reserve one of ten seats and vote for one restaurant. A se
 
 ## Sources
 
-The velvet, candlelight, gold embers and paper textures are procedural. The table uses vector artwork, the fountain pen uses Canvas, and the wax, paper and glass sounds are synthesized with Web Audio. The restaurant menus use official branch photography from [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks). Font licences are in `public/fonts`.
+The envelope, wax fragments, glass sculpture, candlesticks and table are geometry lit by a procedural studio environment. Flames and ember particles use GLSL shaders. The pen records normalized strokes that can be drawn on both the letter and the table’s place card. Web Audio synthesizes the opt-in sound effects. The restaurant menus use official branch photography from [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks). Font licences are in `public/fonts`.
 
 Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displayed totals add estimated 12.5% discretionary service before rounding each person’s share.

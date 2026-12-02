@@ -46,7 +46,7 @@ function identify() {
   }
   return id;
 }
-export function useGuest() {
+export function useGuest(atTable: boolean) {
   const id = useRef(""),
     writing = useRef(false),
     revision = useRef(0);
@@ -78,17 +78,24 @@ export function useGuest() {
   useEffect(() => {
     id.current = identify();
     void refresh(true);
+    return () => {
+      revision.current++;
+    };
+  }, [refresh]);
+  useEffect(() => {
+    if (atTable) void refresh();
     const visible = () => {
       if (!document.hidden) void refresh();
     };
-    const timer = setInterval(visible, 25000);
+    const timer = setInterval(visible, atTable ? 6500 : 25000);
+    document.addEventListener("visibilitychange", visible);
     window.addEventListener("focus", visible);
     return () => {
-      revision.current++;
       clearInterval(timer);
+      document.removeEventListener("visibilitychange", visible);
       window.removeEventListener("focus", visible);
     };
-  }, [refresh]);
+  }, [refresh, atTable]);
   async function send(action: Change): Promise<View | null> {
     if (writing.current || !ready) return null;
     writing.current = true;

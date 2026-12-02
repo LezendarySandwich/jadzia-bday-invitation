@@ -2,9 +2,9 @@
 
 import { useCallback, useEffect, useRef, useState } from "react";
 
-type Cue = "wax" | "paper" | "glass" | "match" | "crackle";
-const length: Record<Cue, number> = { wax: .21, paper: .71, glass: 1.18, match: .20, crackle: .08 };
-const peak: Record<Cue, number> = { wax: .126, paper: .103, glass: .144, match: .035, crackle: .012 };
+type Cue = "wax" | "paper" | "glass" | "match";
+const length: Record<Cue, number> = { wax: .21, paper: .71, glass: 1.18, match: .38 };
+const peak: Record<Cue, number> = { wax: .126, paper: .103, glass: .144, match: .088 };
 const tau = Math.PI * 2;
 
 function transient(t: number, attack: number, decay: number) {
@@ -29,7 +29,8 @@ function createCueBuffer(ac: AudioContext, cue: Cue) {
         const release = transient(t - .032, .001, .008);
         const pull = transient(t, .008, .022);
         const pitch = tau * (142 * t + 3.2 * (1 - Math.exp(-t * 30)));
-        return pull * body * .26 + pop * (Math.sin(pitch) * .42 + body * 1.3) + release * fibre * .8;
+        const chips = .21 * transient(t - .052, .0007, .006) + .12 * transient(t - .081, .001, .009);
+        return pull * body * .26 + pop * (Math.sin(pitch) * .42 + body * 1.3) + (release * .8 + chips) * fibre;
       }
       case "paper": {
         // Two overlapping strokes of stiff paper, with tiny creases inside the swells.
@@ -47,10 +48,15 @@ function createCueBuffer(ac: AudioContext, cue: Cue) {
         return .63 * ring(1246, .202) + .19 * ring(2711, .132) + .12 * ring(3448, .094)
           + .05 * ring(4983, .054) + fibre * transient(t, .001, .007) * .23;
       }
-      case "match":
-        return (body + fibre * .43) * transient(t, .014, .031);
-      case "crackle":
-        return (body * .75 + fibre * .28) * transient(t, .0014, .009);
+      case "match": {
+        // Rough phosphor grains scrape first, then a quieter, lower rush as the flame catches.
+        const scrape = transient(t, .005, .035);
+        const grit = .64 + .36 * Math.sin(tau * (68 * t + 740 * t * t));
+        const strike = transient(t - .044, .0011, .011);
+        const flame = transient(t - .058, .016, .060);
+        return (body * .55 + fibre * 1.13) * scrape * grit
+          + fibre * .48 * strike + (body * .85 + fibre * .12) * flame;
+      }
     }
   }
 
@@ -107,7 +113,6 @@ export default function useSupperAudio() {
     }
     const source = ac.createBufferSource();
     source.buffer = buffer;
-    if (cue === "crackle") source.playbackRate.value = .85 + Math.random() * .28;
     source.connect(ac.destination);
     sources.current.add(source);
     source.onended = () => {
@@ -133,36 +138,21 @@ export default function useSupperAudio() {
       if (current !== generation.current) return;
       enabled.current = ac.state === "running";
       setAudible(enabled.current);
-      play("match");
     } catch {
       if (current === generation.current) {
         enabled.current = false;
         setAudible(false);
       }
     }
-  }, [play, silence]);
+  }, [silence]);
 
   useEffect(() => {
-    if (!audible) return;
-    let timer = 0;
-    function schedule() {
-      window.clearTimeout(timer);
-      if (document.hidden) {
-        silence();
-        return;
-      }
-      timer = window.setTimeout(() => {
-        play("crackle");
-        schedule();
-      }, 6500 + Math.random() * 8000);
+    function onVisibility() {
+      if (document.hidden) silence();
     }
-    schedule();
-    document.addEventListener("visibilitychange", schedule);
-    return () => {
-      window.clearTimeout(timer);
-      document.removeEventListener("visibilitychange", schedule);
-    };
-  }, [audible, play, silence]);
+    document.addEventListener("visibilitychange", onVisibility);
+    return () => document.removeEventListener("visibilitychange", onVisibility);
+  }, [silence]);
 
   useEffect(() => () => {
     generation.current++;
