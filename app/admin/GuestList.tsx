@@ -6,7 +6,7 @@ import { seatCount } from "../seating";
 import styles from "./admin.module.css";
 
 type Guest = { name: string; rsvp: "yes" | "no"; seat: number | null; votes: Venue[] };
-type View = { status: "loading" | "anonymous" | "forbidden" | "error" } | { status: "ready"; guests: Guest[] };
+type View = { status: "loading" | "error" } | { status: "ready"; guests: Guest[] };
 
 export default function GuestList() {
   const [view, setView] = useState<View>({ status: "loading" });
@@ -17,9 +17,7 @@ export default function GuestList() {
     async function refresh() {
       try {
         const response = await fetch("/api/admin/rsvps", { cache: "no-store", signal: controller.signal });
-        if (response.status === 401) setView({ status: "anonymous" });
-        else if (response.status === 403) setView({ status: "forbidden" });
-        else if (!response.ok) setView({ status: "error" });
+        if (!response.ok) setView({ status: "error" });
         else {
           const guests: Guest[] = await response.json();
           if (!controller.signal.aborted) setView({ status: "ready", guests });
@@ -38,14 +36,6 @@ export default function GuestList() {
   }
 
   if (view.status === "loading") return <p role="status">Loading guest list…</p>;
-  if (view.status === "anonymous") return <>
-    <p>Sign in with the site owner’s ChatGPT account to see the replies.</p>
-    <a className={styles.action} href="/signin-with-chatgpt?return_to=%2Fadmin" target="_top">Sign in with ChatGPT</a>
-  </>;
-  if (view.status === "forbidden") return <>
-    <p>This guest list is private to the site owner.</p>
-    <a className={styles.action} href="/signout-with-chatgpt?return_to=%2Fadmin" target="_top">Switch account</a>
-  </>;
   if (view.status !== "ready") return <>
     <p role="alert">The guest list couldn’t load.</p>
     <button className={styles.action} onClick={reload}>Try again</button>

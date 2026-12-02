@@ -1,5 +1,4 @@
 import { env } from "cloudflare:workers";
-
 import { preferencesCte } from "../../../../db/preferences";
 
 export const dynamic = "force-dynamic";
@@ -11,13 +10,7 @@ function json(body: unknown, status = 200) {
   });
 }
 
-export async function GET(request: Request) {
-  // Sites authenticates the visitor and supplies these headers at its edge.
-  if (!request.headers.get("oai-authenticated-user-id")) return json(null, 401);
-  const owner = env.RSVP_ADMIN_EMAIL?.trim().toLowerCase();
-  const email = request.headers.get("oai-authenticated-user-email")?.trim().toLowerCase();
-  if (!owner || email !== owner) return json(null, 403);
-
+export async function GET() {
   try {
     const { results } = await env.DB.prepare(
       `

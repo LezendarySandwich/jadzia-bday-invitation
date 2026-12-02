@@ -21,7 +21,7 @@ Run `npm run dev` for development or `npm start` for a local check of the compil
 
 The shared link remembers the browser using a random 32-byte identifier. Guests can copy a personal invitation link after responding to recover and edit the same response from another browser. The URL fragment stays client-side on navigation. The API stores only the SHA-256 hash of the identifier in D1.
 
-An accepted guest can reserve one of eleven seats and vote for either, both or neither restaurant. A seat can belong to one guest at a time. A decline releases the seat and clears all of that guest’s votes. Anonymous occupied seat numbers and aggregate restaurant counts are visible. Only the bearer of the personal guest identifier can retrieve that guest’s name and drawing. Drawings consist of bounded, normalized pen strokes.
+An accepted guest can reserve one of eleven seats and vote for either, both or neither restaurant. A seat can belong to one guest at a time. A decline releases the seat and clears all of that guest’s votes. Anonymous occupied seat numbers and aggregate restaurant counts are visible. The personal guest identifier is required to change a reply or retrieve a saved drawing. Drawings consist of bounded, normalized pen strokes.
 
 ## Sources
 
@@ -31,6 +31,6 @@ The walnut tabletop, upholstery and napkins use locally hosted albedo and normal
 
 Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displayed totals add estimated 12.5% discretionary service before rounding each person’s share.
 
-## Host guest list
+## RSVP guest list
 
-Open `/admin` and sign in with the site owner's ChatGPT account to view current replies. The server checks the Sites-authenticated identity against the `RSVP_ADMIN_EMAIL` runtime secret before reading names, RSVP statuses, seat assignments and restaurant votes.
+Anyone can open `/admin` to view guest names, replies, seat assignments and restaurant votes. The page is read-only.
