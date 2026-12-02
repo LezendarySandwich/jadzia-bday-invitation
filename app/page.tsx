@@ -2,11 +2,11 @@
 
 import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Studio from "./studio/Studio";
-import { openingDurationMs, waxRelease, flapLift } from "./studio/envelope/timing";
+import { openingDurationMs } from "./studio/envelope/timing";
 import { extractFromCover } from "./stationery/extractSheet";
 import MenuComparison from "./MenuComparison";
 import Books from "./Books";
-import useSupperAudio from "./experience/useSupperAudio";
+import { seatCount } from "./seating";
 import {
   useGuest,
   type Change,
@@ -14,33 +14,11 @@ import {
 } from "./experience/useGuest";
 
 type Panel = "sealed" | "opening" | "letter" | "table" | "reply";
-const seats = Array.from({ length: 10 }, (_, index) => index + 1);
+const seats = Array.from({ length: seatCount }, (_, index) => index + 1);
 
-function SoundGlyph({ on }: { on: boolean }) {
-  return (
-    <svg
-      aria-hidden="true"
-      width="19"
-      height="16"
-      viewBox="0 0 24 20"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.25"
-      strokeLinecap="round"
-    >
-      <path d="M2 8h4l5-4v12l-5-4H2Z" />
-      {on ? (
-        <path d="M15 6q4 4 0 8m3-11q7 7 0 14" />
-      ) : (
-        <path d="m16 7 5 6m0-6-5 6" />
-      )}
-    </svg>
-  );
-}
 export default function Invitation() {
   const [panel, setPanel] = useState<Panel>("sealed");
   const guest = useGuest(panel === "table"),
-    audio = useSupperAudio(),
     v = guest.view;
   const [wideView, setWideView] = useState(0);
   const [sceneReady, setSceneReady] = useState<boolean | null>(null);
@@ -68,8 +46,6 @@ export default function Invitation() {
   const [seatError, setSeatError] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const initialGuest = useRef(false);
-  const paperTimer = useRef(0);
-  const waxTimer = useRef(0);
   const firstFree = seats.find((n) => !v.occupiedSeats.includes(n)) ?? null;
   const disabled = guest.busy || !guest.ready;
   const candidate = draftSeat ?? v.seat;
@@ -83,19 +59,7 @@ export default function Invitation() {
     initialGuest.current = true;
     setName(v.name);
   }, [guest.ready, v.name]);
-  useEffect(
-    () => () => {
-      clearTimeout(paperTimer.current);
-      clearTimeout(waxTimer.current);
-    },
-    [],
-  );
-
   function go(to: Panel) {
-    if (to !== "opening") {
-      clearTimeout(waxTimer.current);
-      clearTimeout(paperTimer.current);
-    }
     guest.clearError();
     setSeatError("");
     setPanel(to);
@@ -107,13 +71,10 @@ export default function Invitation() {
     opened.current = true;
     if (entry.current && !entry.current.open) entry.current.open = true;
     if (!Element.prototype.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      audio.play("paper");
       go("letter");
       return;
     }
     setOpeningFromCover(sceneReady !== true);
-    waxTimer.current = window.setTimeout(() => audio.play("wax"), openingDurationMs * waxRelease);
-    paperTimer.current = window.setTimeout(() => audio.play("paper"), openingDurationMs * flapLift);
     go("opening");
   }
   function finishOpening() {
@@ -131,7 +92,6 @@ export default function Invitation() {
       return;
     }
     setSavedVote(null);
-    if (data.rsvp === "yes") audio.play("glass");
     setDraftSeat(data.seat);
     setName(data.name);
     setOpenMenu(null);
@@ -139,7 +99,6 @@ export default function Invitation() {
   }
   function previewSeat(number: number) {
     if (disabled || v.occupiedSeats.includes(number)) return;
-    if (number !== candidate) audio.play("match");
     guest.clearError();
     setSeatError("");
     setDraftSeat(number);
@@ -233,15 +192,6 @@ export default function Invitation() {
             Jadzia’s birthday dinner
           </span>
         )}
-        <button
-          type="button"
-          className="sound"
-          aria-pressed={audio.audible}
-          onClick={() => void audio.toggle()}
-        >
-          <SoundGlyph on={audio.audible} />
-          {audio.audible ? "Sound on" : "Sound off"}
-        </button>
       </header>
       <main className="stage" id="invitation">
         <div className="station">
@@ -311,7 +261,7 @@ export default function Invitation() {
                   selected ? "table-head visually-hidden" : "table-head"
                 }
               >
-                <p className="night-kicker">Dinner for ten</p>
+                <p className="night-kicker">Dinner for eleven</p>
                 <h1 ref={title} tabIndex={-1}>
                   Choose your <em>seat.</em>
                 </h1>
@@ -336,7 +286,7 @@ export default function Invitation() {
                             ? sceneReady === false
                               ? "Choose a seat below."
                               : "Tap a chair to preview it. Drag to look around."
-                            : "All ten seats are reserved."}
+                            : "All eleven seats are reserved."}
                   </span>
                 </div>
                 <div className="table-tools">

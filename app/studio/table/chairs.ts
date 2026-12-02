@@ -1,3 +1,4 @@
+import { seatCount, seatAngleStep } from "../../seating";
 import * as T from "three";
 import { shadowPaint } from "./settings";
 import { curve,dish,Parts,tapered,torus,type Palette,type Point } from "./finish";
@@ -53,20 +54,20 @@ function chairParts(m:Palette){
   return parts.meshes();
 }
 export function buildChairs(m:Palette){
-  const group=new T.Group(),deltas=Array<number>(10).fill(-5),stamp=new T.Object3D();
+  const group=new T.Group(),deltas=Array<number>(seatCount).fill(-5),stamp=new T.Object3D();
   const batches=chairParts(m).map(source=>{
-    const mesh=new T.InstancedMesh(source.geometry,source.material,10);
+    const mesh=new T.InstancedMesh(source.geometry,source.material,seatCount);
     mesh.instanceMatrix.setUsage(T.DynamicDrawUsage);mesh.frustumCulled=false;
     mesh.castShadow=source.castShadow;mesh.receiveShadow=true;if(!source.castShadow)mesh.renderOrder=-1;mesh.name="Curved walnut and leather dining chairs";group.add(mesh);return mesh;
   });
   function update(own:number|null,hover:number|null,dt:number,reduced:boolean){
     const step=reduced?1:1-Math.exp(-Math.min(.2,dt)*7);
-    for(let i=0;i<10;i++){
+    for(let i=0;i<seatCount;i++){
       const target=i+1===own?.39:i+1===hover?.14:0;
       const offset=deltas[i]<-1?target:T.MathUtils.lerp(deltas[i],target,step);
       if(Math.abs(deltas[i]-offset)<.0001)continue;
       deltas[i]=offset;
-      const yaw=i*Math.PI/5;
+      const yaw=i*seatAngleStep;
       stamp.position.set(Math.sin(yaw)*(chairRadius+offset),floor,Math.cos(yaw)*(chairRadius+offset));
       stamp.rotation.set(0,yaw+offset*.145,0);stamp.updateMatrix();
       for(const batch of batches){batch.setMatrixAt(i,stamp.matrix);batch.instanceMatrix.needsUpdate=true;}

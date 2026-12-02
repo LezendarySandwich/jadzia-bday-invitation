@@ -1,3 +1,4 @@
+import { seatCount, seatAngleStep } from "../../seating";
 import * as THREE from "three";
 import { turned, type Palette } from "./finish";
 
@@ -9,8 +10,8 @@ export interface CandlePosition {
   wax: number;
 }
 export function candlePositions(): CandlePosition[] {
-  return Array.from({length:10},(_,i)=>{
-    const yaw=i*Math.PI/5;
+  return Array.from({length:seatCount},(_,i)=>{
+    const yaw=i*seatAngleStep;
     const foot=new THREE.Vector3(Math.sin(yaw)*1.74-Math.cos(yaw)*.475,.022,Math.cos(yaw)*1.74+Math.sin(yaw)*.475);
     const holder=.205+.046*Math.sin(2*yaw+.4);
     const wax=.288+.060*Math.cos(3*yaw+.12);
@@ -59,6 +60,6 @@ export function buildCandles(seats:CandlePosition[],m:Palette) {
   copies(collar,polished,()=>{stamp.position.y+=.008;stamp.scale.set(.70,.6,.70);});
   copies(candle,paraffin,seat=>{stamp.position.y+=seat.holder-.004;stamp.scale.set(.77,seat.wax,.77);});
   copies(wick,char,seat=>{stamp.position.copy(seat.wick);stamp.position.y-=.024;stamp.rotation.z=.12;});
-  group.name="Ten sculpted brass candlesticks with ivory tapers";
+  group.name="Sculpted brass candlesticks with ivory tapers";
   return group;
 }

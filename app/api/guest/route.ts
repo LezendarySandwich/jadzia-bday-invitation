@@ -1,3 +1,4 @@
+import { seatCount } from "../../seating";
 import { env } from "cloudflare:workers";
 
 export const dynamic = "force-dynamic";
@@ -67,7 +68,7 @@ function parseAction(body: unknown): Action | null {
   if (!name || name.length > 40 || /[\u0000-\u001f\u007f-\u009f]/u.test(name)) return null;
   const reply: Reply = { token: data.token, rsvp: data.rsvp, name };
   if (data.seat !== undefined) {
-    if (typeof data.seat !== "number" || !Number.isInteger(data.seat) || data.seat < 1 || data.seat > 10) return null;
+    if (typeof data.seat !== "number" || !Number.isInteger(data.seat) || data.seat < 1 || data.seat > seatCount) return null;
     reply.seat = data.seat;
   }
   if (data.signature !== undefined) {

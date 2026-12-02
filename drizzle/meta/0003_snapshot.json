@@ -1,0 +1,156 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "77169ffb-7583-442c-badf-ee780fb36fb1",
+  "prevId": "afd52e58-2933-48a7-a6fd-110be65b36e1",
+  "tables": {
+    "guests": {
+      "name": "guests",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "rsvp": {
+          "name": "rsvp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vote": {
+          "name": "vote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "seat": {
+          "name": "seat",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        }
+      },
+      "indexes": {
+        "guests_seat_unique": {
+          "name": "guests_seat_unique",
+          "columns": [
+            "seat"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "attending_to_take_seat": {
+          "name": "attending_to_take_seat",
+          "value": "\"guests\".\"seat\" IS NULL OR (typeof(\"guests\".\"seat\") = 'integer' AND \"guests\".\"seat\" BETWEEN 1 AND 11 AND \"guests\".\"rsvp\" = 'yes')"
+        },
+        "token_hash_format": {
+          "name": "token_hash_format",
+          "value": "length(\"guests\".\"token_hash\") = 64 AND \"guests\".\"token_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "name_length": {
+          "name": "name_length",
+          "value": "length(\"guests\".\"name\") <= 40"
+        },
+        "rsvp_choices": {
+          "name": "rsvp_choices",
+          "value": "\"guests\".\"rsvp\" IN ('yes', 'no')"
+        },
+        "vote_choices": {
+          "name": "vote_choices",
+          "value": "\"guests\".\"vote\" IN ('cinnamon', 'cote')"
+        },
+        "attending_to_vote": {
+          "name": "attending_to_vote",
+          "value": "\"guests\".\"vote\" IS NULL OR \"guests\".\"rsvp\" = 'yes'"
+        }
+      }
+    },
+    "restaurant_votes": {
+      "name": "restaurant_votes",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "venue": {
+          "name": "venue",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        }
+      },
+      "indexes": {},
+      "foreignKeys": {
+        "restaurant_votes_token_hash_guests_token_hash_fk": {
+          "name": "restaurant_votes_token_hash_guests_token_hash_fk",
+          "tableFrom": "restaurant_votes",
+          "tableTo": "guests",
+          "columnsFrom": [
+            "token_hash"
+          ],
+          "columnsTo": [
+            "token_hash"
+          ],
+          "onDelete": "cascade",
+          "onUpdate": "no action"
+        }
+      },
+      "compositePrimaryKeys": {
+        "restaurant_votes_token_hash_venue_pk": {
+          "columns": [
+            "token_hash",
+            "venue"
+          ],
+          "name": "restaurant_votes_token_hash_venue_pk"
+        }
+      },
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "restaurant_vote_venue": {
+          "name": "restaurant_vote_venue",
+          "value": "\"restaurant_votes\".\"venue\" IN ('cinnamon', 'cote')"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

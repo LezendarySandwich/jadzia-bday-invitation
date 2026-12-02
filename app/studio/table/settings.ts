@@ -1,3 +1,4 @@
+import { seatCount, seatAngleStep } from "../../seating";
 import * as T from "three";
 import { curve,dish,Parts,tapered,torus,turned,type Palette } from "./finish";
 
@@ -69,15 +70,15 @@ export function buildSettings(m:Palette){
   parts.add(torus(.104,.0025,40),m.rim,[gx,.438,gz]);
   const pose=new T.Object3D(),root=new T.Group();
   for(const source of parts.meshes()){
-    const batch=new T.InstancedMesh(source.geometry,source.material,10);
+    const batch=new T.InstancedMesh(source.geometry,source.material,seatCount);
     batch.castShadow=source.castShadow && source.material!==m.crystal;
     batch.receiveShadow=true;
-    for(let i=0;i<10;i++){
-      const yaw=i*Math.PI/5;
+    for(let i=0;i<seatCount;i++){
+      const yaw=i*seatAngleStep;
       pose.position.set(Math.sin(yaw)*plateRadius,0,Math.cos(yaw)*plateRadius);pose.rotation.set(0,yaw,0);pose.updateMatrix();batch.setMatrixAt(i,pose.matrix);
     }
     root.add(batch);
   }
-  root.name="Ten ceramic place settings with crystal wine glasses and folded linen";
+  root.name="Ceramic place settings with crystal wine glasses and folded linen";
   return root;
 }

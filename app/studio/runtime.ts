@@ -1,3 +1,4 @@
+import { seatAngleStep } from "../seating";
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { StudioProps } from './Studio';
@@ -95,7 +96,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     if(stage==='table'||stage==='reply'){
       const seating=stage==='table';
       const seat=focusSeat&&props.seat?props.seat:0;
-      const angle=(seat-1)*Math.PI/5;
+      const angle=(seat-1)*seatAngleStep;
       const yaw=seat?angle-.20:seating?.55:.72;
       const polar=seat?1.12:phone?.94:1.00;
       dist=seat?3.5:12.2;

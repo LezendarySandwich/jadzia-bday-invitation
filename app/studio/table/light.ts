@@ -63,7 +63,7 @@ export function buildCandlelight(seats:CandlePosition[]) {
       }`,
   });
   const fire=new THREE.Mesh(flamesGeometry,flames);
-  fire.name="Ten shader flames and resting wick embers";fire.frustumCulled=false;fire.renderOrder=4;group.add(fire);
+  fire.name="Shader flames and resting wick embers";fire.frustumCulled=false;fire.renderOrder=4;group.add(fire);
   const lights=seats.map(s=>{
     const light=new THREE.PointLight(0xffbc78,0,4.25,2);
     light.position.copy(s.wick);light.position.y+=.085;group.add(light);return light;

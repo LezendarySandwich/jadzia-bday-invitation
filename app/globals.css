@@ -107,7 +107,6 @@ footer {
   text-transform: none;
   letter-spacing: 0;
 }
-.sound,
 .nav-back {
   pointer-events: auto;
   display: inline-flex;
@@ -122,12 +121,8 @@ footer {
   font: 400 0.82rem/1.2 var(--sans);
   backdrop-filter: blur(8px);
 }
-.sound:hover,
 .nav-back:hover {
   border-color: #d8ba8e;
-}
-.sound[aria-pressed="true"] {
-  background: #40212a;
 }
 .stage {
   width: 100%;

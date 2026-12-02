@@ -1,3 +1,4 @@
+import { seatCount, seatAngleStep } from "../seating";
 import * as T from "three";
 import type { Ink } from "../places/drawInk";
 import { buildSurface,makeMaterials } from "./table/finish";
@@ -35,7 +36,7 @@ export function buildTable(onTextureReady?:()=>void) {
     const candle=new T.Mesh(sphere,hidden);candle.position.copy(seat.foot).lerp(seat.wick,.53);candle.scale.set(.18,.32,.18);
     candle.userData.seat=i+1;candle.userData.role="candle";target.add(candle);proxies.push(candle);group.add(target);return target;
   });
-  const lit=Array<boolean>(10).fill(false),hits:T.Intersection[]=[],focus=new T.Vector3();
+  const lit=Array<boolean>(seatCount).fill(false),hits:T.Intersection[]=[],focus=new T.Vector3();
   function pickSeat(raycaster:T.Raycaster){
     hits.length=0;raycaster.intersectObjects(proxies,false,hits);
     let chosen:number|null=null,best=Infinity;
@@ -48,11 +49,11 @@ export function buildTable(onTextureReady?:()=>void) {
     return chosen;
   }
   function update(f:TableFrame){
-    for(let i=0;i<10;i++)lit[i]=f.seat===i+1||f.occupiedSeats.includes(i+1);
+    for(let i=0;i<seatCount;i++)lit[i]=f.seat===i+1||f.occupiedSeats.includes(i+1);
     light.update(f.time,f.dt,lit,f.hover,f.seat,f.reduced);
     cards.update(f.seat,lit,f.name,f.signature,f.confirmedSeat);chairs.update(f.seat,f.hover,f.dt,f.reduced);
-    for(let i=0;i<10;i++){
-      const proxy=seatTargets[i].children[2],yaw=i*Math.PI/5,r=chairRadius+chairs.deltas[i];
+    for(let i=0;i<seatCount;i++){
+      const proxy=seatTargets[i].children[2],yaw=i*seatAngleStep,r=chairRadius+chairs.deltas[i];
       proxy.position.set(Math.sin(yaw)*r,-.37,Math.cos(yaw)*r);
     }
   }
