@@ -1,11 +1,11 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import DiningScene from "./scene/DiningScene";
+import { flushSync } from "react-dom";
+import VelvetLight from "./VelvetLight";
 import Envelope from "./stationery/Envelope";
 import FoilCard from "./stationery/FoilCard";
-import PlaceEditor from "./places/PlaceEditor";
-import SeatPicker from "./places/SeatPicker";
+import SupperTable from "./places/SupperTable";
 import MenuComparison from "./MenuComparison";
 import Books from "./Books";
 import useSupperAudio from "./experience/useSupperAudio";
@@ -16,133 +16,141 @@ import {
   type Venue,
 } from "./experience/useGuest";
 
-type Panel = "sealed" | "invite" | "custom" | "pick" | "table" | "reply";
-const seats = Array.from({ length: 10 }, (_, i) => i + 1);
+type Panel = "sealed" | "invite" | "table" | "reply";
+const seats = Array.from({ length: 10 }, (_, index) => index + 1);
 
 function SoundGlyph({ on }: { on: boolean }) {
   return (
     <svg
       aria-hidden="true"
       width="19"
-      height="18"
+      height="16"
       viewBox="0 0 24 20"
       fill="none"
       stroke="currentColor"
-      strokeWidth="1.4"
+      strokeWidth="1.25"
       strokeLinecap="round"
     >
       <path d="M2 8h4l5-4v12l-5-4H2Z" />
       {on ? (
-        <>
-          <path d="M15 6q4 4 0 8m3-11q7 7 0 14" />
-        </>
+        <path d="M15 6q4 4 0 8m3-11q7 7 0 14" />
       ) : (
         <path d="m16 7 5 6m0-6-5 6" />
       )}
     </svg>
   );
 }
-function Flourish() {
+function Ornament() {
   return (
-    <div className="flourish" aria-hidden="true">
-      <span />✧<span />
-    </div>
-  );
-}
-function EventLine() {
-  return (
-    <p className="event-line">
-      Saturday 12 December · Around 8 pm · East London
-    </p>
+    <svg
+      className="ornament"
+      aria-hidden="true"
+      viewBox="0 0 116 16"
+      fill="none"
+      stroke="currentColor"
+    >
+      <path
+        d="M1 8h37c8 0 9-5 16-5 5 0 11 4 9 8-2 5-12 2-12-3s8-8 15-4c6 4 10 4 13 4h36"
+        strokeWidth=".85"
+      />
+      <path d="M44 11c7 0 14-9 19-8m-8 11c5 0 10-7 16-8" strokeWidth=".65" />
+    </svg>
   );
 }
 
 export default function Invitation() {
   const guest = useGuest(),
-    audio = useSupperAudio();
-  const v = guest.view;
+    audio = useSupperAudio(),
+    v = guest.view;
   const [panel, setPanel] = useState<Panel>("sealed");
-  const [cracking, setCracking] = useState(false);
-  const [name, setName] = useState("");
-  const [signature, setSignature] = useState<Ink>([]);
-  const [seat, setSeat] = useState<number | null>(null);
-  const [celebration, setCelebration] = useState(0);
+  const [initialEdit, setInitialEdit] = useState(false);
+  const tableOrigin = useRef<"reply" | "invite">("invite");
+  const [name, setName] = useState(""),
+    [signature, setSignature] = useState<Ink>([]);
   const [openMenu, setOpenMenu] = useState<Venue | null>(null);
-  const [copyStatus, setCopyStatus] = useState("");
-  const [manualLink, setManualLink] = useState("");
+  const [copyStatus, setCopyStatus] = useState(""),
+    [manualLink, setManualLink] = useState("");
   const [seatError, setSeatError] = useState("");
-  const panelTitle = useRef<HTMLHeadingElement>(null);
-  const initialGuest = useRef(false);
-  const pendingPanel = useRef<Panel | null>(null);
+  const title = useRef<HTMLHeadingElement>(null);
+  const initialGuest = useRef(false),
+    opened = useRef(false);
+  const paperTimer = useRef(0),
+    retryFinishes = useRef(true);
   const firstFree = seats.find((n) => !v.occupiedSeats.includes(n)) ?? null;
-  const draftSeat = seat ?? v.seat ?? firstFree;
-  const editing = panel === "custom" || panel === "pick" || panel === "table";
-  const sceneStage =
-    panel === "sealed" && !cracking
-      ? "sealed"
-      : panel === "table"
-        ? "preview"
-        : editing
-          ? "seating"
-          : panel === "reply" && v.rsvp === "yes"
-            ? "seated"
-            : "invite";
-  const sceneSeat = editing ? draftSeat : panel === "reply" ? v.seat : null;
+  const tableSeat = v.seat ?? (initialEdit ? firstFree : null);
+  const disabled = guest.busy || !guest.ready;
 
   useEffect(() => {
     if (!guest.ready || initialGuest.current) return;
     initialGuest.current = true;
     setName(v.name);
     setSignature(v.signature);
-    setSeat(v.seat);
-    if (pendingPanel.current === "invite" && v.rsvp) setPanel("reply");
-  }, [guest.ready, v.name, v.signature, v.seat, v.rsvp]);
+    if (opened.current && v.rsvp) setPanel("reply");
+  }, [guest.ready, v.name, v.signature, v.rsvp]);
+  useEffect(() => () => clearTimeout(paperTimer.current), []);
 
-  function go(where: Panel) {
-    pendingPanel.current = where;
-    setPanel(where);
-    setSeatError("");
+  function go(to: Panel) {
     guest.clearError();
-    requestAnimationFrame(() => {
+    setSeatError("");
+    const commit = () => {
+      flushSync(() => setPanel(to));
       window.scrollTo({ top: 0, behavior: "instant" });
-      panelTitle.current?.focus({ preventScroll: true });
-    });
+      title.current?.focus({ preventScroll: true });
+    };
+    if (
+      (panel === "table" || to === "table") &&
+      document.startViewTransition &&
+      !window.matchMedia("(prefers-reduced-motion: reduce)").matches
+    ) {
+      document.startViewTransition(commit);
+    } else {
+      commit();
+    }
   }
-  function edit(where: "custom" | "pick" | "invite") {
+  function openTable(edit: boolean) {
+    tableOrigin.current = panel === "reply" ? "reply" : "invite";
     if (panel === "reply") {
       setName(v.name);
       setSignature(v.signature);
-      setSeat(v.seat);
     }
-    go(where);
+    setInitialEdit(edit);
+    go("table");
   }
-  async function save(change: Change) {
+  async function save(change: Change, finish = true) {
+    retryFinishes.current = finish;
     const data = await guest.send(change);
-    if (!data) return;
-    if ("rsvp" in change) {
-      if (data.rsvp === "yes" && (v.rsvp !== "yes" || v.seat !== data.seat)) {
-        setCelebration((previous) => previous + 1);
-        audio.play("glass");
-      }
+    if (!data || !("rsvp" in change)) return;
+    if (change.rsvp === "yes" && v.rsvp !== "yes") audio.play("glass");
+    if (finish) {
       setName(data.name);
       setSignature(data.signature);
-      setSeat(data.seat);
       setOpenMenu(null);
       go("reply");
     }
   }
-  function accept() {
-    const chosen = draftSeat;
-    if (!chosen || v.occupiedSeats.includes(chosen)) {
-      go("pick");
-      setSeatError(
-        chosen
-          ? "Please choose an available chair."
-          : "All ten chairs are taken. Check back if someone changes their reply.",
-      );
+  function claim(number: number, finish: boolean) {
+    if (disabled) return;
+    if (v.occupiedSeats.includes(number)) {
+      setSeatError("That seat is taken. Choose an open place.");
       return;
     }
-    void save({ rsvp: "yes", seat: chosen, name: name.trim(), signature });
+    if (!finish && number === v.seat) return;
+    setSeatError("");
+    void save(
+      { rsvp: "yes", seat: number, name: name.trim(), signature },
+      finish,
+    );
+  }
+  function accept() {
+    const chosen = v.seat ?? firstFree;
+    if (chosen) {
+      claim(chosen, true);
+      return;
+    }
+    go("table");
+    setSeatError(
+      "All ten seats are taken. Check back if someone changes their reply.",
+    );
   }
   async function copyLink() {
     const url = guest.link();
@@ -151,54 +159,43 @@ export default function Invitation() {
       setCopyStatus("Personal invitation link copied.");
     } catch {
       setManualLink(url);
-      setCopyStatus(
-        "Copy this private link to open your reply on another device.",
-      );
+      setCopyStatus("Copy this link to open your reply on another device.");
     }
   }
   const feedback = (guest.error || seatError) && (
-    <div className="feedback" role="alert">
+    <div role="alert" className="feedback">
       {guest.error || seatError}{" "}
       {guest.retry ? (
-        <button disabled={guest.busy} onClick={() => void save(guest.retry!)}>
+        <button
+          disabled={guest.busy}
+          onClick={() => void save(guest.retry!, retryFinishes.current)}
+        >
           Try again
         </button>
       ) : !guest.ready ? (
         <button onClick={() => void guest.refresh(true)}>Try again</button>
-      ) : guest.error && panel !== "pick" ? (
-        <button onClick={() => go("pick")}>Choose a seat</button>
+      ) : panel !== "table" && guest.error ? (
+        <button onClick={() => openTable(false)}>Choose your seat</button>
       ) : null}
     </div>
   );
-  const disabled = guest.busy || !guest.ready;
-  const busyLabel = guest.busy ? "Saving…" : undefined;
 
   return (
     <div className={"supper-app panel-" + panel}>
-      <div className="world">
-        <DiningScene
-          stage={sceneStage}
-          seat={sceneSeat}
-          name={editing ? name : v.name}
-          signature={editing ? signature : v.signature}
-          celebration={celebration}
-          occupiedSeats={v.occupiedSeats}
-          onSeatPick={(n) => {
-            setSeat(n);
-            setSeatError("");
-            guest.clearError();
-          }}
-        />
-      </div>
-      <div className="stage-shade" aria-hidden="true" />
-      <div className="room-input" aria-hidden="true" />
+      <VelvetLight />
       <header className="mast">
-        <span className="brand">
-          <span aria-hidden="true" className="cypher">
-            J
-          </span>
-          Jadzia’s birthday dinner
-        </span>
+        {panel === "table" && (
+          <button
+            type="button"
+            className="back"
+            disabled={guest.busy}
+            onClick={() => go(tableOrigin.current)}
+          >
+            {tableOrigin.current === "reply"
+              ? "Back to my reply"
+              : "Back to invitation"}
+          </button>
+        )}
         <button
           type="button"
           className="sound"
@@ -212,38 +209,42 @@ export default function Invitation() {
       <main className="stage" id="invitation">
         <div className="station">
           {panel === "sealed" && (
-            <section className="ritual" aria-labelledby="sealed-title">
-              <p className="eyebrow">
-                <span /> From Sanskar Mani
-              </p>
-              <h1 id="sealed-title">
-                You’re <em>invited.</em>
-              </h1>
+            <section className="ritual" aria-label="An invitation from Sanskar">
               <Envelope
                 onCrack={() => {
-                  setCracking(true);
-                  audio.play("paper");
+                  audio.play("wax");
+                  paperTimer.current = window.setTimeout(
+                    () => audio.play("paper"),
+                    125,
+                  );
                 }}
-                onOpen={() => go(v.rsvp ? "reply" : "invite")}
+                onOpen={() => {
+                  opened.current = true;
+                  go(v.rsvp ? "reply" : "invite");
+                }}
               />
               <p className="seal-hint">
-                <span aria-hidden="true">✧</span> Break the wax seal
+                <span />
+                Break the wax seal
+                <span />
               </p>
             </section>
           )}
           {panel === "invite" && (
-            <FoilCard>
-              <article className="letter paper">
-                <div className="letter-inner">
+            <div className="unfolded">
+              <FoilCard>
+                <article className="letter paper">
                   <p className="paper-kicker">An invitation to dinner</p>
-                  <h1 ref={panelTitle} tabIndex={-1}>
+                  <h1 ref={title} tabIndex={-1}>
                     <em className="foil-title">Jadzia’s</em>
                     <span>26th birthday dinner</span>
                   </h1>
-                  <Flourish />
+                  <Ornament />
                   <div className="date">
                     <time dateTime="2026-12-12">Saturday 12 December 2026</time>
-                    <p>Around 8 pm · East London</p>
+                    <p>
+                      Around 8 pm <b>·</b> East London
+                    </p>
                   </div>
                   <p className="note">
                     Come dress up, share a meal and celebrate Jadzia with us.
@@ -256,138 +257,97 @@ export default function Invitation() {
                       className="primary"
                       onClick={accept}
                       disabled={disabled}
-                      aria-pressed={v.rsvp === "yes"}
                     >
-                      {busyLabel ?? "I’ll be there"}
+                      I’ll be there
                     </button>
                     <button
                       className="secondary"
+                      disabled={disabled}
                       onClick={() =>
                         void save({ rsvp: "no", name: name.trim(), signature })
                       }
-                      disabled={disabled}
-                      aria-pressed={v.rsvp === "no"}
                     >
                       Can’t make it
                     </button>
                   </div>
                   <div className="paper-links">
                     <button
-                      disabled={!guest.ready}
-                      onClick={() => edit("custom")}
-                    >
-                      Personalise your place card
-                    </button>
-                    <button
-                      disabled={!guest.ready}
-                      onClick={() => edit("pick")}
+                      disabled={disabled}
+                      onClick={() => openTable(false)}
                     >
                       Choose your seat
                     </button>
+                    <i aria-hidden="true" />
+                    <button disabled={disabled} onClick={() => openTable(true)}>
+                      Personalise your place card
+                    </button>
                   </div>
                   {feedback}
-                </div>
-              </article>
-            </FoilCard>
-          )}
-          {(panel === "custom" || panel === "pick") && (
-            <section className="workbench paper">
-              <div className="work-head">
-                <p className="paper-kicker">Jadzia’s birthday dinner</p>
-                <button
-                  className="back"
-                  onClick={() => go(v.rsvp ? "reply" : "invite")}
-                >
-                  Back
-                </button>
-              </div>
-              <h1 ref={panelTitle} tabIndex={-1}>
-                {panel === "custom" ? "Your place card" : "Choose your seat"}
-              </h1>
-              <div className="work-tabs" aria-label="Personalise your place">
-                <button
-                  aria-pressed={panel === "custom"}
-                  onClick={() => go("custom")}
-                >
-                  Place card
-                </button>
-                <button
-                  aria-pressed={panel === "pick"}
-                  onClick={() => go("pick")}
-                >
-                  Seating plan
-                </button>
-              </div>
-              {panel === "custom" ? (
-                <PlaceEditor
-                  name={name}
-                  signature={signature}
-                  onChange={(n, ink) => {
-                    setName(n);
-                    setSignature(ink);
-                  }}
-                />
-              ) : (
-                <SeatPicker
-                  seat={draftSeat}
-                  occupiedSeats={v.occupiedSeats}
-                  onChoose={(n) => {
-                    setSeat(n);
-                    setSeatError("");
-                    guest.clearError();
-                  }}
-                />
-              )}
-              {panel === "pick" && (
-                <p className="scene-hint">
-                  Choose a chair on the plan or tap one in the room.
-                </p>
-              )}
-              <div className="work-actions">
-                <button className="secondary" onClick={() => go("table")}>
-                  Preview at the table
-                </button>
-                <button
-                  className="primary"
-                  disabled={disabled}
-                  onClick={accept}
-                >
-                  {busyLabel ??
-                    (v.rsvp === "yes" ? "Save my place" : "I’ll be there")}
-                </button>
-              </div>
-              {feedback}
-            </section>
+                </article>
+              </FoilCard>
+            </div>
           )}
           {panel === "table" && (
-            <section className="table-caption">
-              <p className="eyebrow">Place card preview</p>
-              <h1 ref={panelTitle} tabIndex={-1}>
-                {draftSeat ? "Seat " + draftSeat : "Your place"}
-              </h1>
-              <div className="preview-controls">
-                <button onClick={() => go("custom")}>Edit place card</button>
-                <button onClick={() => go("pick")}>Choose a seat</button>
-                <button
-                  className="confirm-dark"
-                  onClick={accept}
-                  disabled={disabled}
-                >
-                  {busyLabel ??
-                    (v.rsvp === "yes" ? "Save my place" : "I’ll be there")}
-                </button>
+            <section className="table-view">
+              <div className="table-head">
+                <p className="night-kicker">Jadzia’s birthday dinner</p>
+                <h1 ref={title} tabIndex={-1}>
+                  A place at the <em>table.</em>
+                </h1>
+                <p className="table-instruction">
+                  {initialEdit
+                    ? "Write or sign your card, then save your place."
+                    : v.seat
+                      ? "Personalise your card or select another seat to move."
+                      : "Choose an open seat to RSVP. You can change it later."}
+                </p>
+              </div>
+              <SupperTable
+                seat={tableSeat}
+                occupiedSeats={v.occupiedSeats}
+                name={name}
+                signature={signature}
+                initialEdit={initialEdit}
+                busy={disabled}
+                onChoose={(number) => claim(number, false)}
+                onChange={(next, ink) => {
+                  setName(next);
+                  setSignature(ink);
+                }}
+              />
+              <div className="table-actions">
+                <span role="status">
+                  {guest.busy
+                    ? "Saving…"
+                    : v.seat
+                      ? "Seat " + v.seat + " is yours."
+                      : !firstFree
+                        ? "All ten seats are taken."
+                        : tableSeat
+                          ? "Seat " + tableSeat + " · preview"
+                          : ""}
+                </span>
+                {tableSeat && (
+                  <button
+                    className="confirm"
+                    disabled={disabled}
+                    onClick={() => claim(tableSeat, true)}
+                  >
+                    {v.seat ? "Save my place" : "I’ll be there"}
+                  </button>
+                )}
               </div>
               {feedback}
             </section>
           )}
           {panel === "reply" && (
-            <section className="receipt paper">
+            <article className="receipt paper">
               <p className="paper-kicker">
                 {v.rsvp === "yes" && v.seat
                   ? "Seat " + v.seat + " · East London"
                   : "A note from Sanskar"}
               </p>
-              <h1 ref={panelTitle} tabIndex={-1}>
+              <h1 ref={title} tabIndex={-1}>
                 {v.rsvp === "yes"
                   ? "We’ve saved you a seat."
                   : "We’ll miss you."}
@@ -395,36 +355,31 @@ export default function Invitation() {
               {v.rsvp === "yes" ? (
                 <>
                   <p className="reply-note">
-                    {v.name ? (
+                    {v.name && (
                       <>
-                        <em>{v.name}</em>, help us choose where to celebrate.
+                        <em>{v.name}</em>,{" "}
                       </>
-                    ) : (
-                      "Help us choose where to celebrate."
                     )}
+                    {v.name ? "help" : "Help"} us choose where to celebrate.
                   </p>
                   <Books vote={v.vote} counts={v.counts} onOpen={setOpenMenu} />
                 </>
               ) : (
-                <p className="reply-note">
-                  Thanks for letting me know. <em>Love, Sanskar</em>
-                </p>
+                <>
+                  <p className="reply-note">Thanks for letting me know.</p>
+                  <p className="signature">Love, Sanskar</p>
+                </>
               )}
-              <EventLine />
+              <p className="event-line">
+                Saturday 12 December · Around 8 pm · East London
+              </p>
               <div className="paper-links reply-links">
                 {v.rsvp === "yes" && (
-                  <button
-                    onClick={() => {
-                      setName(v.name);
-                      setSignature(v.signature);
-                      setSeat(v.seat);
-                      go(v.seat ? "table" : "pick");
-                    }}
-                  >
-                    {v.seat ? "See my place" : "Choose a seat"}
+                  <button onClick={() => openTable(false)}>
+                    {v.seat ? "See my place" : "Choose your seat"}
                   </button>
                 )}
-                <button onClick={() => edit("invite")}>Edit my RSVP</button>
+                <button onClick={() => go("invite")}>Edit my RSVP</button>
                 <button onClick={() => void copyLink()}>
                   Copy my personal link
                 </button>
@@ -439,7 +394,7 @@ export default function Invitation() {
                 />
               )}
               {!openMenu && feedback}
-            </section>
+            </article>
           )}
         </div>
       </main>

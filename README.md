@@ -1,6 +1,6 @@
 # Jadzia’s 26th birthday dinner
 
-A candlelit dinner invitation from Sanskar Mani. The opening envelope uses CSS 3D and damped spring motion. Three.js renders the room, table, candles, chairs and place settings from geometry. Opening the envelope reframes the table. Guests can type or draw a place card, preview it at their chosen chair, RSVP and vote for a restaurant. Sound is off until the visitor enables it.
+A dinner invitation from Sanskar Mani. A custom WebGL fragment shader lights the burgundy velvet behind a cotton-paper envelope. Breaking its wax seal opens the letter with a damped spring. Choosing a seat or personalising a place card brings a single editorial table into view. Selecting a seat saves the RSVP. Guests can write or draw on their place card, save it, and vote for a restaurant. Sound is opt-in.
 
 ## Run locally
 
@@ -21,6 +21,6 @@ An accepted guest can reserve one of ten seats and vote for one restaurant. A se
 
 ## Sources
 
-The dining room uses procedurally generated geometry, textures, particles and Web Audio effects. The restaurant menus use official branch photography from [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks). Font licences are in `public/fonts`.
+The velvet, candlelight, gold embers and paper textures are procedural. The table uses vector artwork, the fountain pen uses Canvas, and the wax, paper and glass sounds are synthesized with Web Audio. The restaurant menus use official branch photography from [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks). Font licences are in `public/fonts`.
 
 Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displayed totals add estimated 12.5% discretionary service before rounding each person’s share.
