@@ -28,7 +28,6 @@ function MealSuggestion({ meal }: { meal: Meal }) {
           {pounds.format(perGuestPence / 100)} <span>pp</span>
         </span>
       </div>
-      {perGuestPence > 5000 && <p className={styles.overBudget}>Above our £50 budget</p>}
       <dl className={styles.courses}>
         <dt>Starter</dt><dd>{meal.starter}</dd>
         <dt>Main</dt><dd>{meal.main}</dd>
@@ -85,16 +84,13 @@ export default function MenuComparison({ venue, onOpen, onClose, votes, counts, 
           </div>
         </div>
         <div className={styles.food}>
-          <h3>À la carte</h3>
+          <h3>Some meal ideas</h3>
           <fieldset className={styles.filters}><legend>Show meal ideas</legend><div className={styles.segment}>
             {(["vegetarian","nonvegetarian"] as const).map(choice=><label key={choice} className={diet===choice?styles.active:undefined}>
               <input type="radio" name="meal-preference" value={choice} checked={diet===choice} onChange={()=>setDiet(choice)}/>
               {choice==="vegetarian"?"Vegetarian":"Meat & fish"}</label>)}
           </div></fieldset>
-          <MealSuggestion meal={meals[0]}/>
-          <details key={restaurant.id+diet} className={styles.details}><summary>More meal ideas <span aria-hidden="true" className={styles.plus}/></summary>
-            {meals.slice(1).map(meal=><MealSuggestion key={meal.label} meal={meal}/>)}
-          </details>
+          {meals.map(meal => <MealSuggestion key={meal.label} meal={meal} />)}
         </div>
       </div>
     </div>}

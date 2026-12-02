@@ -56,15 +56,7 @@
 .poll .courses { display: grid; grid-template-columns: max-content 1fr; margin: 12px 0 0; gap: 5px 13px; font-size: 14px; line-height: 1.45; }
 .courses dt { color: var(--muted); }
 .courses dd { min-width: 0; }
-.poll .overBudget { margin-top: 6px; font-size: 13px; font-weight: 650; color: #87412f; }
 .poll .note { margin-top: 9px; color: var(--muted); font-size: 13px; }
-.details { border-block: 1px solid var(--rule); }
-.details summary { min-height: 46px; padding: 11px 2px; display: flex; align-items: center; justify-content: space-between; cursor: pointer; list-style: none; font-weight: 600; font-size: 14px; color: #5a4056; }
-.details summary::-webkit-details-marker { display: none; }
-.plus { width: 12px; height: 12px; display: grid; place-items: center; }
-.plus::before, .plus::after { grid-area: 1/1; content: ""; width: 11px; height: 1.5px; background: currentColor; }
-.plus::after { transform: rotate(90deg); }
-.details[open] .plus::after { display: none; }
 
 
 .links { display: flex; flex-wrap: wrap; gap: 6px 18px; margin-top: 12px; }
