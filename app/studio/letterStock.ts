@@ -173,7 +173,7 @@ export function buildLetterStock() {
   }
   function update({ width, height, rect, stage }: Frame) {
     const wasVisible = group.visible;
-    if (stage !== "letter" && stage !== "sign") {
+    if (stage !== "opening" && stage !== "letter" && stage !== "sign") {
       if (wasVisible) deactivate();
       return wasVisible;
     }
@@ -190,7 +190,7 @@ export function buildLetterStock() {
       return false;
     if (rotor.hasAttribute("data-turning"))
       book.dispatchEvent(new Event("stock-sample"));
-    const w = book.offsetWidth,
+    const w = rotor.offsetWidth,
       h = rotor.offsetHeight;
     if (w < 10 || h < 10) {
       deactivate();

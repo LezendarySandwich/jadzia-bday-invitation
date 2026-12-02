@@ -1,125 +1,139 @@
-import * as THREE from "three";
+import * as T from "three";
+import { mergeGeometries } from "three/addons/utils/BufferGeometryUtils.js";
 
-export function seeded(seed: number) {
-  return () => {
-    seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-    return seed / 4294967296;
+export const TAU=Math.PI*2;
+export type Point=[number,number,number];
+export const V=(p:Point)=>new T.Vector3(...p);
+export const torus=(r:number,w:number,n=64)=>new T.TorusGeometry(r,w,5,n).rotateX(Math.PI/2);
+export const turned=(profile:number[][],segments=48)=>new T.LatheGeometry(profile.map(([r,y])=>new T.Vector2(r,y)),segments);
+export function curve(points:Point[],radius:number,steps=18,radial=6){
+  return new T.TubeGeometry(new T.CatmullRomCurve3(points.map(V)),steps,radius,radial,false);
+}
+export function tapered(a:Point,b:Point,r1:number,r2:number,sides=10){
+  const start=V(a),end=V(b),axis=end.clone().sub(start);
+  return new T.CylinderGeometry(r2,r1,axis.length(),sides)
+    .applyQuaternion(new T.Quaternion().setFromUnitVectors(new T.Vector3(0,1,0),axis.normalize()))
+    .translate((a[0]+b[0])/2,(a[1]+b[1])/2,(a[2]+b[2])/2);
+}
+export function transform(position:Point=[0,0,0],rotation:Point=[0,0,0],scale:Point=[1,1,1]){
+  return new T.Matrix4().compose(V(position),new T.Quaternion().setFromEuler(new T.Euler(...rotation)),V(scale));
+}
+export class Parts {
+  private items=new Map<T.Material,T.BufferGeometry[]>();
+  add(geometry:T.BufferGeometry,material:T.Material,position:Point=[0,0,0],rotation:Point=[0,0,0],scale:Point=[1,1,1]){
+    const g=geometry.clone().applyMatrix4(transform(position,rotation,scale));
+    if(!g.index)g.setIndex(Array.from({length:g.getAttribute("position").count},(_,i)=>i));
+    if(!g.getAttribute("uv"))g.setAttribute("uv",new T.Float32BufferAttribute(new Float32Array(g.getAttribute("position").count*2),2));
+    let batch=this.items.get(material);if(!batch){batch=[];this.items.set(material,batch);}batch.push(g);
+  }
+  meshes(){
+    const result:T.Mesh[]=[];
+    for(const [material,items] of this.items){
+      const geometry=mergeGeometries(items);items.forEach(g=>g.dispose());
+      if(geometry){const m=new T.Mesh(geometry,material);m.castShadow=!material.transparent;m.receiveShadow=true;result.push(m);}
+    }
+    this.items.clear();return result;
+  }
+}
+function physical(color:string,roughness:number,metalness=0){
+  return new T.MeshStandardMaterial({color,roughness,metalness});
+}
+export function makeMaterials(onReady?:()=>void,isDisposed:()=>boolean=()=>false){
+  const loader=new T.TextureLoader(),maxAniso=4;
+  const interested=new Map<string,T.MeshStandardMaterial[]>();
+  function pbr(m:T.MeshStandardMaterial,key:string,repeats:Point,bump:number){
+    m.normalScale.setScalar(bump);
+    const readers=interested.get(key);
+    if(readers){readers.push(m);return m;}
+    const materials=[m];interested.set(key,materials);
+    for(const role of ["color","normal"] as const) {
+      const map=loader.load("/materials/"+key+"-"+role+".webp",texture=>{
+        if(isDisposed()){texture.dispose();return;}
+        texture.colorSpace=role==="color"?T.SRGBColorSpace:T.NoColorSpace;
+        texture.wrapS=texture.wrapT=T.RepeatWrapping;texture.repeat.set(repeats[0],repeats[1]);texture.anisotropy=maxAniso;
+        for(const mat of materials){
+          if(role==="color")mat.map=texture;else mat.normalMap=texture;
+          mat.needsUpdate=true;
+        }
+        onReady?.();
+      },undefined,()=>{map.dispose();});
+    }
+    return m;
+  }
+  const walnut=pbr(physical("#aa8980",.40),"walnut",[1.5,1.4,1],.25);
+  const chairwood=pbr(physical("#a47a61",.33),"walnut",[.8,1,1],.12);
+  const leather=pbr(physical("#df7189",.55),"leather",[1.1,1.3,1],.30);
+  const linen=pbr(physical("#9b4c58",.93),"linen",[.65,1.45,1],.43);linen.side=T.DoubleSide;
+  const turnback=pbr(physical("#ac5968",.91),"linen",[.65,1.45,1],.43);turnback.side=T.DoubleSide;
+  const runner=pbr(physical("#f5dfcb",.92),"linen",[.85,4.4,1],.27);runner.side=T.DoubleSide;
+  const clay=physical("#fbf5e7",.29),charger=physical("#ebe2cf",.32);
+  const glaze=document.createElement("canvas");glaze.width=glaze.height=512;
+  const coat=glaze.getContext("2d")!;coat.fillStyle="#f0e8d4";coat.fillRect(0,0,512,512);
+  let seed=83921;
+  const random=()=>{seed=(Math.imul(seed,1664525)+1013904223)>>>0;return seed/4294967296;};
+  for(let i=0;i<1400;i++){
+    coat.fillStyle=i%2?"rgba(116,95,71,.12)":"rgba(180,156,126,.20)";
+    coat.fillRect(random()*512,random()*512,random()*1.4+.4,random()*.8+.4);
+  }
+  for(const [radius,width,color] of [[241,2.3,"#a18b66"],[234,1.3,"#788474"]] as const){
+    coat.beginPath();coat.arc(256,256,radius,0,TAU);coat.lineWidth=width;coat.strokeStyle=color;coat.stroke();
+  }
+  const slip=new T.CanvasTexture(glaze);slip.colorSpace=T.SRGBColorSpace;slip.anisotropy=4;clay.map=charger.map=slip;
+  return {walnut,chairwood,leather,linen,turnback,runner,
+    edge:physical("#513028",.37), seam:physical("#a47770",.65),ribbon:physical("#91565d",.84),
+    gold:physical("#c0a276",.31,.83),silver:physical("#d4cec3",.21,.88),
+    plate:clay,rim:charger,
+    ink:physical("#595f51",.46),wax:physical("#f0e0c1",.54),char:physical("#312126",.87),
+    crystal:new T.MeshPhysicalMaterial({color:"#fcf8ee",transmission:1,thickness:.085,ior:1.5,roughness:.05,metalness:0,envMapIntensity:1.06}),
+    amber:new T.MeshPhysicalMaterial({color:"#ad784b",transmission:.55,thickness:.16,ior:1.36,roughness:.07,metalness:0}),
   };
 }
-
-function canvas(width: number, height: number) {
-  const image = document.createElement("canvas");
-  image.width = width;
-  image.height = height;
-  return image;
-}
-
-function texture(image: HTMLCanvasElement, color = true) {
-  const map = new THREE.CanvasTexture(image);
-  if (color) map.colorSpace = THREE.SRGBColorSpace;
-  map.anisotropy = 4;
-  return map;
-}
-
-// Each leaf of veneer runs with its own grain across the bookmatched walnut.
-export function walnut() {
-  const source = canvas(512, 512);
-  const brush = source.getContext("2d")!;
-  brush.fillStyle = "#47312c";
-  brush.fillRect(0, 0, 512, 512);
-  const random = seeded(264);
-  for (let y = -10; y < 520; y += .5) {
-    const amp = 3.1 + 3.7 * Math.sin(y * .034) + .7 * Math.cos(y * .39);
-    const phase = y * .006 + Math.sin(y * .028) * .9;
-    brush.beginPath();
-    for (let x = -8; x <= 520; x += 12) {
-      const grainY = y + amp * Math.sin(x * .008 + phase) + 1.9 * Math.sin(x * .018 + phase);
-      if (x === -8) brush.moveTo(x, grainY); else brush.lineTo(x, grainY);
-    }
-    const glint = random() > .54;
-    brush.strokeStyle = glint ? "#986c5a" : "#251a1b";
-    brush.globalAlpha = random() * .14 + .025 + .025 * Math.sin(y * .11);
-    brush.lineWidth = .35 + random() * 1.4;
-    brush.stroke();
+export type Palette=ReturnType<typeof makeMaterials>;
+export function dish(profile:number[][],sides:number,flute=0,leaves=20){
+  const g=turned(profile,sides),pos=g.attributes.position,uv=g.attributes.uv,r=Math.max(...profile.map(a=>a[0]));
+  for(let i=0;i<pos.count;i++){
+    const x=pos.getX(i),z=pos.getZ(i),a=Math.atan2(z,x),p=Math.hypot(x,z)/r;
+    const f=1+flute*Math.cos(a*leaves)*p**4;
+    pos.setX(i,x*f);pos.setZ(i,z*f);uv.setXY(i,.5+x/(2*r),.5+z/(2*r));
   }
-  brush.globalAlpha = 1;
-  const top = canvas(1024, 1024), c = top.getContext("2d")!;
-  c.fillStyle = "#513027";c.fillRect(0, 0, 1024, 1024);
-  const tau = Math.PI * 2;
-  for (let leaf = 0; leaf < 10; leaf++) {
-    c.save();
-    c.translate(512, 512);c.rotate(leaf * tau / 10 - Math.PI / 2);
-    c.beginPath();c.moveTo(-1, 0);c.arc(0, 0, 730, -Math.PI / 10 - .001, Math.PI / 10 + .001);c.closePath();c.clip();
-    if (leaf % 2) c.scale(1, -1);
-    c.drawImage(source, 0, (leaf % 3) * 24, 510, 400, -7, -222, 750, 444);
-    c.restore();
+  g.computeVertexNormals();return g;
+}
+export function buildSurface(m:Palette){
+  const parts=new Parts(),group=new T.Group();
+  parts.add(dish([[.002,-.155],[2.99,-.155],[3.065,-.128],[3.093,-.088],[3.097,-.04],[3.081,-.013],[3.05,0],[.002,0]],112),m.walnut);
+  parts.add(turned([[2.81,-.35],[2.85,-.345],[2.89,-.309],[2.902,-.19],[2.94,-.164],[2.965,-.153]],96),m.edge);
+  parts.add(torus(3.083,.005,112),m.gold,[0,-.109,0]);
+  const column=turned([[.51,0],[.70,.025],[.75,.06],[.69,.10],[.54,.14],[.47,.23],[.38,.40],[.35,.62],[.37,.79],[.45,.91],[.57,.99],[.79,1.06],[.8,1.12]],56);
+  parts.add(column,m.chairwood,[0,-1.32,0]);
+  for(let i=0;i<4;i++){
+    const a=i*Math.PI/2+.29;
+    const pts:Point[]=[[0,-1.08,0],[.52*Math.sin(a),-1.18,.52*Math.cos(a)],[.92*Math.sin(a),-1.29,.92*Math.cos(a)],[1.22*Math.sin(a),-1.29,1.22*Math.cos(a)]];
+    parts.add(curve(pts,.085,16,8),m.chairwood);
   }
-  for (let seat = 0; seat < 10; seat++) {
-    c.save();
-    c.translate(512, 512);c.rotate(-seat * tau / 10);
-    c.translate(0, 512 * 2.82 / 3.084);
-    c.fillStyle = "#d3b784";c.textAlign = "center";c.textBaseline = "middle";
-    c.font = '28px Georgia, serif';
-    c.fillText(String(seat + 1).padStart(2, "0"), 0, 0);
-    c.restore();
+  group.add(...parts.meshes());
+  // A long woven strip breaks the rim and falls over the table on both sides.
+  const across=.79,nx=12,ny=104,points:number[]=[],uv:number[]=[],indices:number[]=[];
+  for(let j=0;j<=ny;j++)for(let i=0;i<=nx;i++){
+    const t=j/ny*2-1,u=i/nx*2-1,s=t*3.92;
+    const edge=Math.sqrt(3.189**2-(u*across/2)**2),bend=.082;
+    const straight=edge-bend,extra=Math.max(0,Math.abs(s)-straight);
+    const arc=Math.min(Math.PI/2,extra/bend),tail=Math.max(0,extra-bend*Math.PI/2),drop=tail/.7;
+    const z=Math.sign(s)*(Math.min(Math.abs(s),straight)+bend*Math.sin(arc)+tail*.04+.018*Math.sin(u*7+.5)*drop);
+    const x=u*across*.5*(1-.095*drop)+.024*Math.sin(z*1.3)*u;
+    const y=.023+.005*Math.cos(12*u+.7*s)+.003*Math.cos(s*6-u*3)-bend*(1-Math.cos(arc))-tail+.02*Math.sin(8*u)*drop;
+    points.push(x,y,z);uv.push(i/nx,j/ny*3.05);
+    if(j<ny&&i<nx){const a=j*(nx+1)+i,b=a+nx+1;indices.push(a,b,a+1,b,b+1,a+1);}
   }
-  return { top: texture(top), side: texture(source) };
-}
-
-export function brushedMetal() {
-  const image = canvas(128, 256), c = image.getContext("2d")!, rng = seeded(9274);
-  c.fillStyle = "#c2c2c2";c.fillRect(0, 0, 128, 256);
-  for (let y = 0; y < 256; y++) {
-    const tone = Math.round(160 + rng() * 72);
-    c.fillStyle = `rgb(${tone},${tone},${tone})`;c.fillRect(0, y, 128, 1);
-  }
-  const t = texture(image, false);t.wrapS = t.wrapT = THREE.RepeatWrapping;t.repeat.set(1, 3);
-  return t;
-}
-
-export function turned(profile: number[][], segments = 48) {
-  return new THREE.LatheGeometry(profile.map(([r, y]) => new THREE.Vector2(r, y)), segments);
-}
-
-function planoUV(geometry: THREE.BufferGeometry, radius: number) {
-  const uv = geometry.getAttribute("uv"), p = geometry.getAttribute("position");
-  for (let i = 0; i < p.count; i++) uv.setXY(i, .5 + p.getX(i) / (2 * radius), .5 - p.getZ(i) / (2 * radius));
-  return geometry;
-}
-
-export function buildSurface() {
-  const group = new THREE.Group();
-  const maps = walnut();
-  const top = new THREE.MeshStandardMaterial({ map: maps.top, color: "#99867c", roughness: .43, metalness: .05 });
-  const edge = new THREE.MeshStandardMaterial({ map: maps.side, color: "#968277", roughness: .37, metalness: .06 });
-  const gold = new THREE.MeshStandardMaterial({ color: "#ba9154", roughness: .31, metalness: .87 });
-  const darkGold = new THREE.MeshStandardMaterial({ color: "#896641", roughness: .39, metalness: .83 });
-  const topMesh = new THREE.Mesh(planoUV(turned([[3.084, -.017],[3.083, -.007],[3.068, 0],[.001, 0]], 112), 3.084), top);
-  group.add(topMesh);
-  const lip = new THREE.Mesh(turned([[.001,-.265],[2.85,-.265],[2.90,-.249],[3.024,-.151],[3.064,-.124],[3.083,-.088],[3.095,-.044],[3.084,-.017]],112), edge);
-  group.add(lip);
-  const reveal = new THREE.Mesh(turned([[3.065,-.126],[3.079,-.117],[3.08,-.108],[3.077,-.102]],112), darkGold);
-  group.add(reveal);
-  const ringGeometry = (radius: number, tube: number) => new THREE.TorusGeometry(radius,tube,5,128).rotateX(Math.PI / 2);
-  const edgeRing = new THREE.Mesh(ringGeometry(3.088,.007), gold);edgeRing.position.y=-.034;group.add(edgeRing);
-  const outerInlay = new THREE.Mesh(ringGeometry(2.980,.0045), darkGold);outerInlay.position.y=.001;group.add(outerInlay);
-
-  // Polished smoky glass set flush into the centre leaves the radial walnut visible.
-  const glass = new THREE.MeshPhysicalMaterial({
-    color: "#9e8990", roughness: .09, metalness: 0, transmission: .85, ior: 1.5,
-    thickness: .19, attenuationColor: "#594453", attenuationDistance: .65,
-    clearcoat: .68, clearcoatRoughness: .07, envMapIntensity: .98,
-  });
-  // A smoky mirror's silvered backing remains visible to the crystal's
-  // transmission prepass even when the upper glass is also refractive.
-  const backing = new THREE.Mesh(
-    new THREE.CircleGeometry(1.57, 96).rotateX(-Math.PI/2),
-    new THREE.MeshStandardMaterial({color:"#82747a",metalness:.42,roughness:.32}),
-  );
-  backing.position.y=.004;group.add(backing);
-  const inset = new THREE.Mesh(turned([[1.57,.002],[1.574,.012],[1.565,.016],[.001,.016]],100),glass);
-  group.add(inset);
-  const bead = new THREE.Mesh(ringGeometry(1.576,.006),darkGold);bead.position.y=.009;group.add(bead);
-  group.name="Circular bookmatched walnut with a smoked-glass inlay";
-  return group;
+  const fabric=new T.BufferGeometry();fabric.setAttribute("position",new T.Float32BufferAttribute(points,3));fabric.setAttribute("uv",new T.Float32BufferAttribute(uv,2));fabric.setIndex(indices);fabric.computeVertexNormals();
+  const runner=new T.Mesh(fabric,m.runner);runner.rotation.y=.32;runner.castShadow=runner.receiveShadow=true;group.add(runner);
+  const canvas=document.createElement("canvas");canvas.width=canvas.height=256;
+  const ctx=canvas.getContext("2d")!,falloff=ctx.createRadialGradient(128,128,1,128,128,127);
+  falloff.addColorStop(0,"rgba(41,23,26,.78)");falloff.addColorStop(.48,"rgba(50,30,33,.67)");
+  falloff.addColorStop(.73,"rgba(42,24,29,.45)");falloff.addColorStop(.88,"rgba(35,19,24,.17)");falloff.addColorStop(1,"rgba(34,18,24,0)");
+  ctx.fillStyle=falloff;ctx.fillRect(0,0,256,256);
+  const floorMap=new T.CanvasTexture(canvas);floorMap.colorSpace=T.SRGBColorSpace;
+  const pool=new T.Mesh(new T.PlaneGeometry(12.1,11.4).rotateX(-Math.PI/2),new T.MeshBasicMaterial({map:floorMap,transparent:true,depthWrite:false,toneMapped:false}));
+  pool.position.y=-1.402;pool.renderOrder=-3;group.add(pool);
+  const plane=new T.Mesh(new T.PlaneGeometry(15,15).rotateX(-Math.PI/2),new T.ShadowMaterial({opacity:.32}));plane.position.y=-1.393;plane.renderOrder=-2;plane.receiveShadow=true;group.add(plane);
+  group.name="Walnut pedestal table with a draped linen runner";return group;
 }

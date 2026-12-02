@@ -63,11 +63,10 @@ export default function Invitation() {
   const [wideView, setWideView] = useState(0);
   const [sceneReady, setSceneReady] = useState<boolean | null>(null);
   const tableOrigin = useRef<"reply" | "letter" | "sign">("letter");
-  const opened = useRef(false),
-    revealed = useRef(false);
-  const currentRsvp = useRef(v.rsvp);
-  currentRsvp.current = v.rsvp;
+  const opened = useRef(false);
+  const entry = useRef<HTMLDetailsElement>(null);
   const revealTimer = useRef(0);
+  const [draftSeat, setDraftSeat] = useState<number | null>(null);
   const [name, setName] = useState(""),
     [signature, setSignature] = useState<Ink>([]);
   const [openMenu, setOpenMenu] = useState<Venue | null>(null);
@@ -76,17 +75,20 @@ export default function Invitation() {
   const [seatError, setSeatError] = useState("");
   const title = useRef<HTMLHeadingElement>(null);
   const initialGuest = useRef(false);
-  const paperTimer = useRef(0),
-    retryFinishes = useRef(true);
+  const paperTimer = useRef(0);
   const firstFree = seats.find((n) => !v.occupiedSeats.includes(n)) ?? null;
   const disabled = guest.busy || !guest.ready;
+  const candidate = draftSeat ?? v.seat;
+  const taken = candidate !== null && v.occupiedSeats.includes(candidate);
+  const selected = taken ? null : candidate;
+  const availableCount =
+    seats.length - v.occupiedSeats.length - (v.seat ? 1 : 0);
 
   useEffect(() => {
     if (!guest.ready || initialGuest.current) return;
     initialGuest.current = true;
     setName(v.name);
     setSignature(v.signature);
-    if (revealed.current && v.rsvp) setPanel("reply");
   }, [guest.ready, v.name, v.signature, v.rsvp]);
   useEffect(
     () => () => {
@@ -109,15 +111,13 @@ export default function Invitation() {
   function breakSeal() {
     if (opened.current) return;
     opened.current = true;
+    if (entry.current && !entry.current.open) entry.current.open = true;
     audio.play("wax");
-    paperTimer.current = window.setTimeout(() => audio.play("paper"), 200);
-    setPanel("opening");
+    paperTimer.current = window.setTimeout(() => audio.play("paper"), 90);
+    go("opening");
     revealTimer.current = window.setTimeout(
-      () => {
-        revealed.current = true;
-        go(currentRsvp.current ? "reply" : "letter");
-      },
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 70 : 1180,
+      () => setPanel((current) => (current === "opening" ? "letter" : current)),
+      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600,
     );
   }
   function turn(over: boolean) {
@@ -129,44 +129,30 @@ export default function Invitation() {
       panel === "reply" ? "reply" : panel === "sign" ? "sign" : "letter";
     go("table");
   }
-  async function save(change: Change, finish = true) {
-    retryFinishes.current = finish;
+  async function save(change: Change) {
     const data = await guest.send(change);
     if (!data || !("rsvp" in change)) return;
-    if (change.rsvp === "yes") {
-      if (finish) audio.play("glass");
-      else if (data.seat !== v.seat) audio.play("match");
-    }
-    if (finish) {
-      setName(data.name);
-      setSignature(data.signature);
-      setOpenMenu(null);
-      go("reply");
-    }
+    if (data.rsvp === "yes") audio.play("glass");
+    setDraftSeat(data.seat);
+    setName(data.name);
+    setSignature(data.signature);
+    setOpenMenu(null);
+    go("reply");
   }
-  function claim(number: number, finish: boolean) {
-    if (disabled) return;
-    if (v.occupiedSeats.includes(number)) {
-      setSeatError("That seat is taken. Choose an open place.");
-      return;
-    }
-    if (!finish && number === v.seat) return;
+  function previewSeat(number: number) {
+    if (disabled || v.occupiedSeats.includes(number)) return;
+    if (number !== candidate) audio.play("match");
+    guest.clearError();
     setSeatError("");
-    void save(
-      { rsvp: "yes", seat: number, name: name.trim(), signature },
-      finish,
-    );
+    setDraftSeat(number);
   }
-  function accept() {
-    const chosen = v.seat ?? firstFree;
-    if (chosen) {
-      claim(chosen, true);
+  function confirmSeat() {
+    if (disabled) return;
+    if (selected === null) {
+      setSeatError("Please choose an available seat.");
       return;
     }
-    go("table");
-    setSeatError(
-      "All ten seats are taken. Check back if someone changes their reply.",
-    );
+    void save({ rsvp: "yes", seat: selected, name: name.trim(), signature });
   }
   async function copyLink() {
     const url = guest.link();
@@ -182,10 +168,7 @@ export default function Invitation() {
     <div role="alert" className="feedback">
       {guest.error || seatError}{" "}
       {guest.retry ? (
-        <button
-          disabled={guest.busy}
-          onClick={() => void save(guest.retry!, retryFinishes.current)}
-        >
+        <button disabled={guest.busy} onClick={() => void save(guest.retry!)}>
           Try again
         </button>
       ) : !guest.ready ? (
@@ -207,16 +190,26 @@ export default function Invitation() {
         <Studio
           stage={panel}
           wideView={wideView}
-          seat={v.seat}
+          seat={panel === "table" ? selected : v.seat}
+          confirmedSeat={v.seat}
           occupiedSeats={v.occupiedSeats}
           name={name}
           signature={signature}
           onSeal={breakSeal}
-          onSeat={(n) => claim(n, false)}
+          onSeat={previewSeat}
           onReady={setSceneReady}
           busy={disabled}
         />
       </div>
+      {panel === "sealed" && sceneReady !== true && (
+        <picture className="first-paint" aria-hidden="true">
+          <source
+            media="(max-width:700px)"
+            srcSet="/cover/first-look-mobile.webp"
+          />
+          <img src="/cover/first-look.webp" alt="" fetchPriority="high" />
+        </picture>
+      )}
       <header className="mast">
         {panel === "table" ? (
           <button
@@ -231,7 +224,7 @@ export default function Invitation() {
             <span className="wordmark-j" aria-hidden="true">
               J
             </span>
-            Birthday Dinner
+            Jadzia’s birthday dinner
           </span>
         )}
         <button
@@ -246,169 +239,194 @@ export default function Invitation() {
       </header>
       <main className="stage" id="invitation">
         <div className="station">
-          {(panel === "sealed" || panel === "opening") && (
-            <section
-              className="opening-act"
-              aria-label="A sealed invitation from Sanskar Mani"
+          {panel !== "table" && panel !== "reply" && (
+            <details
+              ref={entry}
+              className="invitation-entry"
+              open={panel !== "sealed"}
+              onToggle={(e) => {
+                if (e.currentTarget.open && panel === "sealed") breakSeal();
+              }}
             >
-              {sceneReady !== true && (
-                <div className="fallback-monogram" aria-hidden="true">
-                  <em>J</em>
-                  <span>For you</span>
-                </div>
-              )}
-              <div className="seal-prompt">
-                <p className="night-kicker">From Sanskar Mani</p>
-                <button
-                  className="break-seal"
-                  disabled={panel === "opening"}
-                  onClick={breakSeal}
+              <summary className="entry-summary" role="button" aria-label="Open invitation">
+                <span className="seal-prompt">
+                  <span className="night-kicker">From Sanskar Mani</span>
+                  <span className="break-seal">Open invitation</span>
+                </span>
+              </summary>
+              <div className="unfolded">
+                <FlipLetter
+                  signing={panel === "sign"}
+                  name={name}
+                  signature={signature}
+                  onChange={(n, ink) => {
+                    setName(n);
+                    setSignature(ink);
+                  }}
+                  onBack={() => turn(false)}
+                  onTable={openTable}
                 >
-                  {panel === "opening" ? "Opening…" : "Break the seal"}
-                </button>
-              </div>
-            </section>
-          )}
-          {(panel === "letter" || panel === "sign") && (
-            <div className="unfolded">
-              <FlipLetter
-                signing={panel === "sign"}
-                name={name}
-                signature={signature}
-                onChange={(n, ink) => {
-                  setName(n);
-                  setSignature(ink);
-                }}
-                onBack={() => turn(false)}
-                onTable={openTable}
-              >
-                <article className="letter">
-                  <p className="paper-kicker">An invitation to dinner</p>
-                  <h1 ref={title} tabIndex={-1}>
-                    <em className="foil-title" data-foil-title>
-                      Jadzia’s
-                    </em>
-                    <span>26th birthday dinner</span>
-                  </h1>
-                  <Ornament />
-                  <div className="date">
-                    <time dateTime="2026-12-12">Saturday 12 December 2026</time>
-                    <p>
-                      Around 8 pm <b>·</b> East London
+                  <article className="letter">
+                    <p className="paper-kicker">An invitation to dinner</p>
+                    <h1 ref={title} tabIndex={-1}>
+                      <em className="foil-title" data-foil-title>
+                        Jadzia’s
+                      </em>
+                      <span>26th birthday dinner</span>
+                    </h1>
+                    <Ornament />
+                    <div className="date">
+                      <time dateTime="2026-12-12">
+                        Saturday 12 December 2026
+                      </time>
+                      <p>
+                        Around 8 pm <b>·</b> East London
+                      </p>
+                    </div>
+                    <p className="note">
+                      Come dress up, share a meal and celebrate Jadzia with us.
+                      There’ll be ten around the table, and I’d love you to be
+                      one of them.
                     </p>
-                  </div>
-                  <p className="note">
-                    Come dress up, share a meal and celebrate Jadzia with us.
-                    There’ll be ten around the table, and I’d love you to be one
-                    of them.
-                  </p>
-                  <p className="signature">Love, Sanskar</p>
-                  <div className="actions">
-                    <button
-                      className="primary"
-                      onClick={accept}
-                      disabled={disabled}
-                    >
-                      I’ll be there
-                    </button>
-                    <button
-                      className="secondary"
-                      disabled={disabled}
-                      onClick={() =>
-                        void save({ rsvp: "no", name: name.trim(), signature })
-                      }
-                    >
-                      Can’t make it
-                    </button>
-                  </div>
-                  <div className="paper-links">
-                    <button disabled={disabled} onClick={openTable}>
-                      Choose your seat
-                    </button>
-                    <i aria-hidden="true" />
-                    <button disabled={disabled} onClick={() => turn(true)}>
-                      Personalise your place card
-                    </button>
-                  </div>
-                  {feedback}
-                </article>
-              </FlipLetter>
-            </div>
+                    <p className="signature">Love, Sanskar</p>
+                    <div className="actions">
+                      <button
+                        className="primary"
+                        onClick={openTable}
+                        disabled={disabled}
+                      >
+                        I’ll be there
+                      </button>
+                      <button
+                        className="secondary"
+                        disabled={disabled}
+                        onClick={() =>
+                          void save({
+                            rsvp: "no",
+                            name: name.trim(),
+                            signature,
+                          })
+                        }
+                      >
+                        Can’t make it
+                      </button>
+                    </div>
+                    <div className="paper-links">
+                      <button disabled={disabled} onClick={openTable}>
+                        Choose your seat
+                      </button>
+                      <i aria-hidden="true" />
+                      <button disabled={disabled} onClick={() => turn(true)}>
+                        Personalise your place card
+                      </button>
+                    </div>
+                    {v.rsvp && (
+                      <button
+                        className="return-reply"
+                        onClick={() => go("reply")}
+                      >
+                        View my saved reply
+                      </button>
+                    )}
+                    {feedback}
+                  </article>
+                </FlipLetter>
+              </div>
+            </details>
           )}
           {panel === "table" && (
             <section className="table-view" aria-label="Choose your seat">
-              <div className={v.seat ? "table-head visually-hidden" : "table-head"}>
-                <p className="night-kicker">Jadzia’s birthday dinner</p>
+              <header
+                className={
+                  selected ? "table-head visually-hidden" : "table-head"
+                }
+              >
+                <p className="night-kicker">Dinner for ten</p>
                 <h1 ref={title} tabIndex={-1}>
-                  A candle for <em>you.</em>
+                  Choose your <em>seat.</em>
                 </h1>
-              </div>
+              </header>
               <div className="table-tray">
-                <p role="status">
-                  {guest.busy
-                    ? "Saving your place…"
-                    : v.seat
-                      ? "Seat " + v.seat + " is yours."
-                      : !firstFree
-                        ? "All ten seats are taken."
-                        : sceneReady === false
-                          ? "Choose an available seat to RSVP."
-                          : "Drag to orbit. Tap an unlit candle to take your seat."}
-                  {v.seat && sceneReady && (
-                    <button
-                      className="whole-table"
-                      onClick={() => setWideView((n) => n + 1)}
-                    >
-                      View whole table
-                    </button>
-                  )}
-                </p>
+                <div className="seat-summary" role="status">
+                  <strong>
+                    {selected
+                      ? "Seat " + String(selected).padStart(2, "0")
+                      : "Your place at dinner"}
+                  </strong>
+                  <span>
+                    {guest.busy
+                      ? "Saving your RSVP…"
+                      : taken
+                        ? "That seat has just been taken. Please choose another."
+                        : selected
+                          ? v.seat === selected
+                            ? "Your reserved seat."
+                            : "Preview your place, then confirm your RSVP."
+                          : availableCount
+                            ? sceneReady === false
+                              ? "Choose a seat below."
+                              : "Tap a chair to preview it. Drag to look around."
+                            : "All ten seats are reserved."}
+                  </span>
+                </div>
                 <div className="table-tools">
                   <label className="seat-select">
                     <select
-                      value={v.seat ?? ""}
+                      value={selected ?? ""}
                       aria-label="Choose a seat by number"
                       disabled={disabled || (!firstFree && !v.seat)}
                       onChange={(e) => {
-                        if (e.target.value)
-                          claim(Number(e.target.value), false);
+                        if (e.target.value) previewSeat(Number(e.target.value));
                       }}
                     >
                       <option value="" disabled>
-                        Seat list
+                        Choose by number
                       </option>
                       {seats.map((n) => (
                         <option
-                          value={n}
                           key={n}
+                          value={n}
                           disabled={v.occupiedSeats.includes(n)}
                         >
                           Seat {n}
                           {v.occupiedSeats.includes(n)
-                            ? " · occupied"
+                            ? " · taken"
                             : v.seat === n
                               ? " · yours"
-                              : " · open"}
+                              : " · available"}
                         </option>
                       ))}
                     </select>
                   </label>
-                  <button
-                    className="table-link"
-                    disabled={disabled}
-                    onClick={() => turn(true)}
-                  >
-                    Personalise your place card
-                  </button>
-                  {v.seat && (
+                  {selected ? (
                     <button
                       className="confirm"
                       disabled={disabled}
-                      onClick={() => claim(v.seat!, true)}
+                      onClick={confirmSeat}
                     >
                       Confirm RSVP
                     </button>
+                  ) : (
+                    firstFree && (
+                      <button
+                        className="confirm"
+                        disabled={disabled}
+                        onClick={() => previewSeat(firstFree)}
+                      >
+                        Seat me anywhere
+                      </button>
+                    )
                   )}
+                </div>
+                <div className="table-secondary">
+                  {selected && sceneReady && (
+                    <button onClick={() => setWideView((n) => n + 1)}>
+                      View whole table
+                    </button>
+                  )}
+                  <button disabled={disabled} onClick={() => turn(true)}>
+                    Personalise your place card
+                  </button>
                 </div>
                 {feedback}
               </div>

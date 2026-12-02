@@ -1,60 +1,70 @@
-import * as THREE from "three";
-import { paintPlaceCard, type Ink } from "../../places/drawInk";
-import type { CandlePosition } from "./candles";
+import * as T from "three";
+import { drawInk,type Ink } from "../../places/drawInk";
+import { cardRadius } from "./settings";
 
-export function buildPlaceCards(seats:CandlePosition[]) {
-  const group=new THREE.Group();
-  const makePage=()=>{
-    const canvas=document.createElement("canvas");canvas.width=1024;canvas.height=430;
-    const image=new THREE.CanvasTexture(canvas);
-    image.colorSpace=THREE.SRGBColorSpace;image.anisotropy=4;
-    const material=new THREE.MeshStandardMaterial({map:image,roughness:.65,metalness:.035,side:THREE.DoubleSide});
-    return {canvas,image,material};
-  };
-  const own=makePage(), occupied=makePage();
-  paintPlaceCard(occupied.canvas,"Reserved",[]);occupied.image.needsUpdate=true;
-  const width=.70,slant=.85,faceHeight=width*430/1024;
-  const height=faceHeight*Math.cos(slant),foot=faceHeight*Math.sin(slant);
-  // Both sides meet along a common folded crease and rest on the tabletop.
-  const frontGeometry=new THREE.PlaneGeometry(width,faceHeight);
-  const paper=new THREE.MeshStandardMaterial({color:"#d4c0a4",roughness:.85,side:THREE.DoubleSide});
-  const crease=new THREE.MeshStandardMaterial({color:"#bc9863",roughness:.53,metalness:.24});
-  const foldGeometry=new THREE.CylinderGeometry(.003,.003,width,6).rotateZ(Math.PI/2);
-  const cards=seats.map((s,i)=>{
-    const card=new THREE.Group();card.rotation.y=s.yaw;
-    const radius=2.62;
-    card.position.set(Math.sin(s.yaw)*radius,.009,Math.cos(s.yaw)*radius);
-    const front=new THREE.Mesh(frontGeometry,occupied.material);
-    front.position.set(0,height/2,foot/2);front.rotation.x=-slant;card.add(front);
-    const back=new THREE.Mesh(frontGeometry,paper);
-    back.position.set(0,height/2,-foot/2);back.rotation.x=slant+Math.PI;card.add(back);
-    const fold=new THREE.Mesh(foldGeometry,crease);fold.position.y=height;card.add(fold);
-    card.name=`Folded place card for seat ${i+1}`;
-    card.visible=false;group.add(card);return {card,front};
-  });
-  let lastName="",lastInk:Ink|undefined,lastSeat:number|null=null;
-  let enabled=false;
-  let disposed=false;
-  function paintOwn(){
-    if(disposed||!enabled)return;
-    paintPlaceCard(own.canvas,lastName.trim()||"Your place",lastInk||[]);own.image.needsUpdate=true;
+const cw=512,ch=256,cols=5;
+export function buildPlaceCards(onReady?:()=>void){
+  const group=new T.Group(),canvas=document.createElement("canvas");canvas.width=cw*cols;canvas.height=ch*2;
+  const ctx=canvas.getContext("2d")!,atlas=new T.CanvasTexture(canvas);
+  atlas.colorSpace=T.SRGBColorSpace;atlas.anisotropy=8;
+  const paper=new T.MeshStandardMaterial({map:atlas,emissiveMap:atlas,emissive:0xffffff,emissiveIntensity:.10,roughness:.82,side:T.DoubleSide,metalness:.015});
+  const positions:number[]=[],uv:number[]=[],indices:number[]=[];
+  const width=.86,height=.407,foot=.182;
+  function addFace(i:number,rear:boolean){
+    const yaw=i*Math.PI/5+.018*Math.sin(i*6.7),s=Math.sin(yaw),c=Math.cos(yaw);
+    const outward=new T.Vector3(Math.sin(i*Math.PI/5),0,Math.cos(i*Math.PI/5));
+    const origin=outward.multiplyScalar(cardRadius);origin.y=.029;
+    const x1=rear?width*.5:-width*.5,x2=-x1,z=rear?-foot:foot;
+    const first=positions.length/3, u=(i%cols)/cols,v=1-(Math.floor(i/cols)+1)/2;
+    for(const [xx,yy,zz] of [[x1,0,z],[x2,0,z],[x2,height,0],[x1,height,0]])
+      positions.push(origin.x+c*xx+s*zz,origin.y+yy,origin.z-s*xx+c*zz);
+    const du=1/cols,dv=.5;
+    uv.push(u+.0003,v+.0007,u+du-.0003,v+.0007,u+du-.0003,v+dv-.0007,u+.0003,v+dv-.0007);
+    indices.push(first,first+1,first+2,first,first+2,first+3);
   }
-  if(document.fonts)void document.fonts.load('400 48px "Pinyon Script"').then(()=>{
-    if(disposed)return;
-    paintPlaceCard(occupied.canvas,"Reserved",[]);occupied.image.needsUpdate=true;paintOwn();
-  }).catch(()=>{});
-  function update(seat:number|null,lit:readonly boolean[],name:string,ink:Ink){
-    enabled=seat!==null;
-    if(seat!==lastSeat||name!==lastName||ink!==lastInk){
-      lastSeat=seat;lastName=name;lastInk=ink;paintOwn();
+  for(let i=0;i<10;i++){addFace(i,false);addFace(i,true);}
+  const shape=new T.BufferGeometry();shape.setAttribute("position",new T.Float32BufferAttribute(positions,3));shape.setAttribute("uv",new T.Float32BufferAttribute(uv,2));shape.setIndex(indices);shape.computeVertexNormals();
+  const cards=new T.Mesh(shape,paper);cards.castShadow=cards.receiveShadow=true;cards.name="Ten double-sided numbered linen-paper place cards";group.add(cards);
+  const states=Array<number>(10).fill(-1);
+  let ownSeat:number|null=null,lastName="",lastInk:Ink=[],disposed=false;
+  function draw(i:number,state:number){
+    const own=state>=2,taken=state===1,dark=own||taken;
+    ctx.save();ctx.translate((i%cols)*cw,Math.floor(i/cols)*ch);
+    ctx.fillStyle=own?"#552334":taken?"#533d40":"#eee4cb";ctx.fillRect(0,0,cw,ch);
+    ctx.strokeStyle=dark?"#bda279":"#ae9578";ctx.lineWidth=1.4;ctx.strokeRect(11,11,cw-22,ch-22);
+    ctx.fillStyle=dark?"#fff0cc":"#41262b";
+    ctx.textAlign="center";ctx.textBaseline="alphabetic";
+    ctx.font=own?'113px Georgia, serif':'151px Georgia, serif';
+    ctx.fillText(String(i+1).padStart(2,"0"),own?94:cw/2,own?157:161);
+    if(own){
+      ctx.fillStyle="#b49a72";ctx.fillRect(176,48,1.5,127);
+      if(lastInk.some(stroke=>stroke.length)){
+        ctx.save();ctx.translate(192,82);ctx.beginPath();ctx.rect(0,0,292,72);ctx.clip();drawInk(ctx,lastInk,292,66);ctx.restore();
+      }else{
+        const title=lastName.trim()||"Your place";let fs=77;
+        do{ctx.font=`400 ${fs}px "Pinyon Script","Cormorant Garamond",Georgia,serif`;fs-=2;}while(ctx.measureText(title).width>284&&fs>19);
+        ctx.textBaseline="middle";ctx.fillStyle="#fbe1ab";ctx.fillText(title,333,111,282);
+      }
     }
-    cards.forEach(({card,front},i)=>{
-      card.visible=lit[i];front.material=seat===i+1?own.material:occupied.material;
-    });
+    ctx.textBaseline="alphabetic";ctx.font='600 34px "DM Sans", Arial, sans-serif';
+    ctx.fillStyle=dark?"#f0d8af":"#604749";
+    ctx.fillText(state===2?"YOUR SEAT":state===3?"SELECTED":taken?"TAKEN":"OPEN",cw/2,218);
+    ctx.restore();
   }
-  return {group,update,release(){
-    disposed=true;
-    // Either material can be unattached if no guest selected a place.
-    return [own.material,occupied.material];
-  }};
+  function update(seat:number|null,lit:readonly boolean[],name:string,ink:Ink,confirmed:number|null=seat){
+    const signatureChanged=lastName!==name||lastInk!==ink||ownSeat!==seat;
+    ownSeat=seat;lastName=name;lastInk=ink;
+    let dirty=false;
+    for(let i=0;i<10;i++){
+      const next=confirmed===i+1?2:seat===i+1?3:lit[i]?1:0;
+      if(states[i]===next&&!(next>=2&&signatureChanged))continue;
+      states[i]=next;draw(i,next);dirty=true;
+    }
+    if(dirty)atlas.needsUpdate=true;
+  }
+  update(null,Array(10).fill(false),"",[]);
+  if(document.fonts)void Promise.all([document.fonts.load('48px "Pinyon Script"'),document.fonts.load('600 34px "DM Sans"')]).then(()=>{
+    if(disposed)return;states.forEach((v,i)=>draw(i,v));atlas.needsUpdate=true;onReady?.();
+  }).catch(()=>{});
+  return {group,update,release(){disposed=true;}};
 }

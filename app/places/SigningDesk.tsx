@@ -45,7 +45,11 @@ export default function SigningDesk({
   const render = useCallback(() => {
     const leaf = canvas.current;
     if (!leaf || !leaf.clientWidth || !leaf.clientHeight) return;
-    const dpr = Math.min(window.devicePixelRatio || 1, 2);
+    if (!leaf.getContext("2d")) {
+      leaf.removeAttribute("data-surface-ready");
+      return;
+    }
+    const dpr = Math.min(window.devicePixelRatio || 1, mode === "type" ? 4 : 2);
     const w = Math.round(leaf.clientWidth * dpr),
       h = Math.round(leaf.clientHeight * dpr);
     if (leaf.width !== w || leaf.height !== h) {
@@ -61,6 +65,7 @@ export default function SigningDesk({
       mode === "type" ? [] : ink,
       shine.current,
     );
+    leaf.dataset.surfaceReady = "true";
   }, [signature, name, mode]);
   const repaint = useCallback(() => {
     cancelAnimationFrame(frame.current);
@@ -73,9 +78,12 @@ export default function SigningDesk({
     render();
     const observer = new ResizeObserver(repaint);
     observer.observe(leaf);
-    void document.fonts.load('48px "Pinyon Script"').then(() => {
-      if (mounted) repaint();
-    });
+    void document.fonts?.load('48px "Pinyon Script"').then(
+      () => {
+        if (mounted) repaint();
+      },
+      () => {},
+    );
     return () => {
       mounted = false;
       observer.disconnect();
@@ -188,7 +196,7 @@ export default function SigningDesk({
   }
 
   return (
-    <div className={styles.desk}>
+    <div className={styles.desk} data-signing-desk>
       <div className={styles.ornament} aria-hidden="true">
         <i />✧<i />
       </div>
@@ -251,6 +259,11 @@ export default function SigningDesk({
           >
             Choose Write my name to type your place card.
           </canvas>
+          {mode === "type" && (
+            <span aria-hidden="true" className={styles.typedFallback}>
+              {name.trim() || "Your name"}
+            </span>
+          )}
           {mode === "hand" && !signature.length && !drawing && (
             <span className={styles.penHint} aria-hidden="true">
               Sign here

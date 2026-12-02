@@ -1,54 +1,25 @@
-import * as THREE from "three";
-
-// A closed tube with a changing, twisted elliptical section. Its broad polished
-// shoulders catch the studio panels; the thin edges carry the transmitted light.
-class GlassLoop extends THREE.Curve<THREE.Vector3> {
-  constructor() { super(); }
-  getPoint(t: number, target = new THREE.Vector3()) {
-    const a = t * Math.PI * 2;
-    return target.set(
-      .92 * Math.sin(a) + .105 * Math.sin(2*a+.37),
-      .78 + .53*Math.sin(2*a-.29) - .125*Math.cos(a),
-      .64 * Math.cos(a) + .14*Math.cos(2*a+.3),
-    );
+import * as T from "three";
+import { Parts, torus, turned, type Palette } from "./finish";
+export function buildCrystal(m:Palette) {
+  const parts=new Parts(),group=new T.Group();
+  // A cut-glass water decanter and a low coupe are functional table objects.
+  const decanter=turned([[.003,.004],[.19,.004],[.207,.022],[.216,.060],[.217,.15],[.239,.32],[.237,.39],[.222,.45],[.181,.505],[.118,.55],[.087,.586],[.079,.65],[.078,.738],[.090,.766],[.099,.778],[.097,.79],[.082,.791],[.071,.764],[.066,.67],[.072,.594],[.087,.555],[.15,.513],[.207,.447],[.219,.378],[.213,.2],[.198,.091],[.178,.064],[.006,.064]],64);
+  const p=decanter.attributes.position;
+  for(let i=0;i<p.count;i++){
+    const y=p.getY(i),a=Math.atan2(p.getZ(i),p.getX(i));
+    const amp=.044*Math.sin(Math.PI*Math.min(1,Math.max(0,(y-.05)/.50)))**2;
+    const k=1+amp*Math.cos(14*a+.3*y);
+    p.setX(i,p.getX(i)*k);p.setZ(i,p.getZ(i)*k);
   }
-}
-export function buildCrystal() {
-  const path = new GlassLoop(), steps = 136, sides = 22;
-  const frames = path.computeFrenetFrames(steps, true), p = [], indices = [], uv = [];
-  const center = new THREE.Vector3(), vertex = new THREE.Vector3();
-  for (let i=0;i<=steps;i++) {
-    const t=i/steps, a=t*Math.PI*2;
-    path.getPointAt(t,center);
-    const twist = a + .86*Math.sin(a+.3);
-    const width = .172 + .038*Math.sin(2*a+.85);
-    const depth = .112 + .019*Math.cos(3*a+.25);
-    for (let j=0;j<=sides;j++) {
-      const b=j/sides*Math.PI*2;
-      const ripple=1+.023*Math.sin(5*b+5*a)+.006*Math.sin(9*b-7*a);
-      const x=width*Math.cos(b)*ripple, y=depth*Math.sin(b)*ripple;
-      vertex.copy(center)
-        .addScaledVector(frames.normals[i],x*Math.cos(twist)-y*Math.sin(twist))
-        .addScaledVector(frames.binormals[i],x*Math.sin(twist)+y*Math.cos(twist));
-      p.push(vertex.x,vertex.y,vertex.z);uv.push(t,j/sides);
-      if(i<steps&&j<sides){
-        const here=i*(sides+1)+j,next=here+sides+1;
-        indices.push(here,here+1,next,here+1,next+1,next);
-      }
-    }
-  }
-  const geometry=new THREE.BufferGeometry();
-  geometry.setAttribute("position",new THREE.Float32BufferAttribute(p,3));
-  geometry.setAttribute("uv",new THREE.Float32BufferAttribute(uv,2));
-  geometry.setIndex(indices);geometry.computeVertexNormals();geometry.computeBoundingBox();
-  geometry.translate(0,.017-geometry.boundingBox!.min.y,0);
-  const glass=new THREE.MeshPhysicalMaterial({
-    color:"#fffaf3",transmission:1,thickness:.24,ior:1.5,roughness:.05,metalness:0,
-    attenuationColor:"#edd1bb",attenuationDistance:6,dispersion:.03,clearcoat:.2,clearcoatRoughness:.045,
-    specularIntensity:1,envMapIntensity:1.35,
-  });
-  const crystal=new THREE.Mesh(geometry,glass);
-  crystal.rotation.y=-.22;
-  crystal.name="Continuous handblown crystal centerpiece";
-  return crystal;
+  decanter.computeVertexNormals();
+  parts.add(decanter,m.crystal,[-.22,.067,-.13]);
+  parts.add(turned([[.001,0],[.062,0],[.069,.056],[.086,.066],[.102,.092],[.105,.135],[.084,.176],[.050,.193],[.001,.193]],16),m.crystal,[-.22,.835,-.13]);
+  parts.add(turned([[.001,.066],[.17,.066],[.191,.092],[.206,.216],[.211,.29],[.205,.293],[.001,.293]],40),m.amber,[-.22,.067,-.13]);
+  const coupe=turned([[.001,0],[.115,0],[.126,.013],[.10,.023],[.033,.039],[.018,.071],[.017,.154],[.030,.18],[.078,.19],[.143,.211],[.183,.238],[.199,.270],[.202,.298],[.196,.302],[.19,.28],[.174,.25],[.099,.208],[.020,.188]],40);
+  parts.add(coupe,m.crystal,[.24,.068,.135]);
+  parts.add(torus(.20,.003,48),m.gold,[.24,.369,.135]);
+  // Low pewter tray with a rolled edge; it rests on the runner.
+  parts.add(turned([[.001,0],[.90,0],[.99,.008],[1,.018],[.988,.027],[.954,.028],[.936,.018],[.001,.018]],72),m.silver,[0,.036,0],[0,-.27,0],[.60,1,.405]);
+  for(const mesh of parts.meshes()){mesh.castShadow=mesh.material!==m.crystal;group.add(mesh);}
+  group.name="Cut-crystal water decanter and a coupe on a silver tray";return group;
 }

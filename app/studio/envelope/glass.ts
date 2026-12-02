@@ -51,9 +51,9 @@ export function glassRibbon() {
   geometry.setIndex(indices);geometry.computeVertexNormals();
   geometry.translate(0,0,-.24);
   const material = new T.MeshPhysicalMaterial({
-    color: 0xffefeb, metalness: 0, roughness: .05, transmission: .93, thickness: .68,
+    color: 0xfff5ee, metalness: 0, roughness: .05, transmission: .975, thickness: .63,
     ior: 1.5, clearcoat: .95, clearcoatRoughness: .022, dispersion: .12,
-    attenuationColor: new T.Color(0xe6bab3), attenuationDistance: 1.85,
+    attenuationColor: new T.Color(0xe9d1c8), attenuationDistance: 2.22,
     specularIntensity: 1.55, envMapIntensity: 2.0,
   });
   const mesh = new T.Mesh(geometry, material);

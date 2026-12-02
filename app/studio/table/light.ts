@@ -31,8 +31,8 @@ export function buildCandlelight(seats:CandlePosition[]) {
         vec4 origin=modelViewMatrix*vec4(aOrigin,1.);
         vec3 up=normalize((modelViewMatrix*vec4(0.,1.,0.,0.)).xyz);
         vec3 right=vec3(1.,0.,0.);
-        origin.xyz+=up*(((uv.y-.14)*.254)*breath*mix(.62,1.,aBurn));
-        origin.xyz+=right*((uv.x-.5)*.181 + sway*.015*pow(uv.y,2.));
+        origin.xyz+=up*(((uv.y-.14)*.172)*breath*mix(.62,1.,aBurn));
+        origin.xyz+=right*((uv.x-.5)*.122 + sway*.009*pow(uv.y,2.));
         gl_Position=projectionMatrix*origin;
       }`,
     fragmentShader:`
@@ -69,58 +69,20 @@ export function buildCandlelight(seats:CandlePosition[]) {
     light.position.copy(s.wick);light.position.y+=.085;group.add(light);return light;
   });
 
-  const hoverGeo=new THREE.InstancedBufferGeometry();
-  hoverGeo.index=quad.index;hoverGeo.attributes.position=quad.attributes.position;hoverGeo.attributes.uv=quad.attributes.uv;
-  const feet=new Float32Array(seats.length*3);
-  seats.forEach((s,i)=>s.foot.toArray(feet,i*3));
-  const hoverStrength=new THREE.InstancedBufferAttribute(new Float32Array(seats.length),1).setUsage(THREE.DynamicDrawUsage);
-  hoverGeo.setAttribute("aFoot",new THREE.InstancedBufferAttribute(feet,3));hoverGeo.setAttribute("aHover",hoverStrength);
-  hoverGeo.instanceCount=seats.length;
-  const haloMaterial=new THREE.ShaderMaterial({
-    uniforms:{uTime:{value:0}},transparent:true,depthWrite:false,blending:THREE.AdditiveBlending,
-    vertexShader:`
-      attribute vec3 aFoot;
-      attribute float aHover;
-      varying vec2 vUv;
-      varying float vHover;
-      void main(){
-        vUv=uv;vHover=aHover;
-        vec3 p=aFoot+vec3(position.x*.89,.006,position.y*.89);
-        gl_Position=projectionMatrix*modelViewMatrix*vec4(p,1.);
-      }`,
-    fragmentShader:`
-      uniform float uTime;
-      varying vec2 vUv;
-      varying float vHover;
-      void main(){
-        vec2 p=vUv-.5;float d=length(p);float ring=abs(d-.39);
-        float line=exp(-16500.*ring*ring);
-        float aura=exp(-740.*ring*ring)*.17 + exp(-d*d*20.)*.14;
-        float glow=.86+.14*cos(atan(p.y,p.x)-uTime*.65);
-        float energy=(line+aura)*glow*vHover;
-        if(energy<.002)discard;
-        gl_FragColor=vec4(vec3(1.72,.85,.32)*energy,1.);
-        #include <tonemapping_fragment>
-        #include <colorspace_fragment>
-      }`,side:THREE.DoubleSide,
-  });
-  const halos=new THREE.Mesh(hoverGeo,haloMaterial);
-  halos.name="Warm rings at hovered candlesticks";halos.frustumCulled=false;halos.renderOrder=2;group.add(halos);
   let first=true;
   function update(time:number,dt:number,lit:readonly boolean[],hover:number|null,own:number|null,reduced:boolean) {
     const clock=reduced?0:time;
-    flames.uniforms.uTime.value=clock;haloMaterial.uniforms.uTime.value=clock;
+    flames.uniforms.uTime.value=clock;
     const step=first||reduced?1:1-Math.exp(-Math.min(.18,Math.max(0,dt))*8);
     for(let i=0;i<seats.length;i++){
       const burning=lit[i]?1:0;
       const b=THREE.MathUtils.lerp(strengths.getX(i),burning,step);
       strengths.setX(i,b);
-      const h=hover===i+1?1:own===i+1?.32:0;
-      hoverStrength.setX(i,THREE.MathUtils.lerp(hoverStrength.getX(i),h,step));
+      const h=hover===i+1?.15:own===i+1?.05:0;
       const flicker=1+.075*Math.sin(clock*7.9+phase[i])+.025*Math.sin(clock*12.1+phase[i]*2.4);
-      lights[i].intensity=.008+2.95*b*flicker+.12*hoverStrength.getX(i);
+      lights[i].intensity=.02+1.08*b*flicker+h;
     }
-    strengths.needsUpdate=true;hoverStrength.needsUpdate=true;first=false;
+    strengths.needsUpdate=true;first=false;
   }
   return {group,update};
 }

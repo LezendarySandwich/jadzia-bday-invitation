@@ -1,85 +1,70 @@
-import * as THREE from "three";
+import * as T from "three";
 import type { Ink } from "../places/drawInk";
-import { buildSurface } from "./table/finish";
+import { buildSurface,makeMaterials } from "./table/finish";
 import { buildCrystal } from "./table/crystal";
-import { buildCandles, candlePositions } from "./table/candles";
+import { buildCandles,candlePositions } from "./table/candles";
 import { buildCandlelight } from "./table/light";
 import { buildPlaceCards } from "./table/placeCards";
+import { buildChairs,chairRadius } from "./table/chairs";
+import { buildSettings,cardRadius,plateRadius } from "./table/settings";
 
 export interface TableFrame {
-  time:number;
-  dt:number;
-  seat:number|null;
-  occupiedSeats:readonly number[];
-  name:string;
-  signature:Ink;
-  hover:number|null;
-  reduced:boolean;
+  time:number;dt:number;seat:number|null;confirmedSeat?:number|null;occupiedSeats:readonly number[];
+  name:string;signature:Ink;hover:number|null;reduced:boolean;
 }
-
-/** Studio-local coordinates. Index zero in anchors or seatTargets is seat one. */
-export function buildTable() {
-  const positions=candlePositions();
-  const group=new THREE.Group();
-  group.name="Supper table";
-  const light=buildCandlelight(positions), cards=buildPlaceCards(positions);
-  group.add(buildSurface(),buildCrystal(),buildCandles(positions),light.group,cards.group);
-  const anchors=positions.map(s=>s.wick.clone().add(new THREE.Vector3(0,.3,0)));
-  const pickerShape=new THREE.CylinderGeometry(.39,.50,1.66,14);
-  const pickMaterial=new THREE.MeshBasicMaterial({visible:false});
+export function buildTable(onTextureReady?:()=>void) {
+  let disposed=false;
+  const fresh=()=>{if(!disposed)onTextureReady?.();};
+  const m=makeMaterials(fresh,()=>disposed),positions=candlePositions(),group=new T.Group();
+  const light=buildCandlelight(positions),cards=buildPlaceCards(fresh),chairs=buildChairs(m);
+  group.name="Jadzia’s supper table";
+  group.add(buildSurface(m),buildCrystal(m),buildCandles(positions,m),buildSettings(m),chairs.group,light.group,cards.group);
+  const radial=(yaw:number,r:number,y:number)=>new T.Vector3(Math.sin(yaw)*r,y,Math.cos(yaw)*r);
+  const anchors=positions.map(s=>radial(s.yaw,cardRadius,.54));
+  const hidden=new T.MeshBasicMaterial({visible:false}),proxies:T.Mesh[]=[];
+  const sphere=new T.SphereGeometry(1,12,8);
   const seatTargets=positions.map((seat,i)=>{
-    const volume=new THREE.Mesh(pickerShape,pickMaterial);
-    volume.name=`Seat ${i+1} touch target`;
-    volume.position.copy(seat.foot);volume.position.y=.795;
-    volume.userData.seat=i+1;group.add(volume);return volume;
+    const target=new T.Group();target.name=`Selectable place ${i+1}`;target.userData.seat=i+1;
+    for(const [role,r,y,sx,sy,sz] of [
+      ["plate",plateRadius,.11,.64,.27,.63],["card",cardRadius,.245,.49,.29,.27],["chair",chairRadius,-.37,.58,.84,.55],
+    ] as const){
+      const volume=new T.Mesh(sphere,hidden);
+      volume.position.copy(radial(seat.yaw,r,y));volume.rotation.y=seat.yaw;volume.scale.set(sx,sy,sz);
+      volume.userData.seat=i+1;volume.userData.role=role;target.add(volume);proxies.push(volume);
+    }
+    const candle=new T.Mesh(sphere,hidden);candle.position.copy(seat.foot).lerp(seat.wick,.53);candle.scale.set(.18,.32,.18);
+    candle.userData.seat=i+1;candle.userData.role="candle";target.add(candle);proxies.push(candle);group.add(target);return target;
   });
-  const hitCenter=new THREE.Vector3(),hitAxisStart=new THREE.Vector3(),hitAxisEnd=new THREE.Vector3();
-  const hits:THREE.Intersection[]=[];
-  function pickSeat(raycaster:THREE.Raycaster):number|null {
-    hits.length=0;
-    raycaster.intersectObjects(seatTargets,false,hits);
+  const lit=Array<boolean>(10).fill(false),hits:T.Intersection[]=[],focus=new T.Vector3();
+  function pickSeat(raycaster:T.Raycaster){
+    hits.length=0;raycaster.intersectObjects(proxies,false,hits);
     let chosen:number|null=null,best=Infinity;
-    // Adjacent tap volumes can overlap in projection near the far rim. Prefer
-    // the candle closest to the actual ray there, with depth as a tie-breaker.
     for(const hit of hits){
-      const number=hit.object.userData.seat as number;
-      const candle=positions[number-1];
-      hitCenter.copy(seatTargets[number-1].position).applyMatrix4(group.matrixWorld);
-      hitAxisStart.copy(candle.foot).applyMatrix4(group.matrixWorld);
-      hitAxisEnd.copy(candle.wick).applyMatrix4(group.matrixWorld);
-      const axis=raycaster.ray.distanceSqToSegment(hitAxisStart,hitAxisEnd);
-      const center=raycaster.ray.distanceSqToPoint(hitCenter);
-      const depth=raycaster.ray.origin.distanceToSquared(hitCenter);
-      const score=(axis+.16*center)/Math.max(.01,depth)+hit.distance*.00000001;
-      if(score<best){best=score;chosen=number;}
+      hit.object.getWorldPosition(focus);
+      const d=focus.distanceToSquared(raycaster.ray.origin),center=raycaster.ray.distanceSqToPoint(focus);
+      const score=center/Math.max(.01,d)+hit.distance*.000002;
+      if(score<best){best=score;chosen=hit.object.userData.seat;}
     }
     return chosen;
   }
-  const lit=Array.from({length:10},()=>false);
-  function update(frame:TableFrame) {
-    for(let i=0;i<10;i++)lit[i]=frame.seat===i+1||frame.occupiedSeats.includes(i+1);
-    light.update(frame.time,frame.dt,lit,frame.hover,frame.seat,frame.reduced);
-    cards.update(frame.seat,lit,frame.name,frame.signature);
-  }
-  function dispose() {
-    const cardMaterials=cards.release();
-    const geometry=new Set<THREE.BufferGeometry>();
-    const materials=new Set<THREE.Material>(cardMaterials),textures=new Set<THREE.Texture>();
-    group.traverse(object=>{
-      if(object instanceof THREE.PointLight)object.dispose();
-      if(object instanceof THREE.InstancedMesh)object.dispose();
-      if(object instanceof THREE.Mesh){
-        geometry.add(object.geometry);
-        for(const m of Array.isArray(object.material)?object.material:[object.material])materials.add(m);
-      }
-    });
-    for(const m of materials){
-      for(const value of Object.values(m))if(value instanceof THREE.Texture)textures.add(value);
-      m.dispose();
+  function update(f:TableFrame){
+    for(let i=0;i<10;i++)lit[i]=f.seat===i+1||f.occupiedSeats.includes(i+1);
+    light.update(f.time,f.dt,lit,f.hover,f.seat,f.reduced);
+    cards.update(f.seat,lit,f.name,f.signature,f.confirmedSeat);chairs.update(f.seat,f.hover,f.dt,f.reduced);
+    for(let i=0;i<10;i++){
+      const proxy=seatTargets[i].children[2],yaw=i*Math.PI/5,r=chairRadius+chairs.deltas[i];
+      proxy.position.set(Math.sin(yaw)*r,-.37,Math.cos(yaw)*r);
     }
-    for(const texture of textures)texture.dispose();
-    for(const g of geometry)g.dispose();
-    group.clear();
+  }
+  function dispose(){
+    disposed=true;cards.release();
+    const geometry=new Set<T.BufferGeometry>(),materials=new Set<T.Material>(Object.values(m)),textures=new Set<T.Texture>();
+    group.traverse(o=>{
+      if(o instanceof T.PointLight||o instanceof T.InstancedMesh)o.dispose();
+      if(o instanceof T.Mesh){geometry.add(o.geometry);for(const material of Array.isArray(o.material)?o.material:[o.material])materials.add(material);}
+    });
+    for(const material of materials){for(const v of Object.values(material))if(v instanceof T.Texture)textures.add(v);material.dispose();}
+    for(const t of textures)t.dispose();for(const g of geometry)g.dispose();group.clear();
   }
   return {group,seatTargets,anchors,pickSeat,update,dispose};
 }

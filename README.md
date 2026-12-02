@@ -1,8 +1,8 @@
 # Jadzia’s 26th birthday dinner
 
-A Three.js birthday invitation from Sanskar Mani. The envelope floats in an obsidian studio alongside a refractive glass sculpture. Breaking the wax seal opens the letter. Its reverse accepts calligraphy or fountain-pen strokes. At the orbitable supper table, each of the ten tapers represents one seat. Choosing a candle saves the RSVP and places the guest’s folded card beside it. Guests can return to their card, change seats or vote for a restaurant.
+An invitation from Sanskar Mani for Saturday 12 December 2026, around 8 pm in East London. Opening the sculpted wax seal reveals the letter. A guest can sign its reverse with a fountain pen or type their name. The dinner table has ten individually selectable settings. Selecting a chair previews the guest’s folded place card. Confirming the RSVP reserves the seat. Guests can reopen the invitation, change their reply or vote for a restaurant.
 
-The renderer caps pixel ratio at two. On software WebGL, it reuses stationary geometry and simplifies glass during motion. Reduced motion skips the camera flight and opening choreography. The guest controls, RSVP and signing also work when WebGL is unavailable.
+The opening uses a native HTML disclosure and the letter has its own opaque paper surface, so guests can read it while the 3D engine loads. The initial cover is a high-resolution render of the same scene, replaced by live Three.js as soon as the scene is ready. The renderer uses the display resolution up to a pixel ratio of two, with multisample antialiasing where supported. Animated highlights and particles have separate quality settings. Reduced motion skips the opening choreography. The guest controls and signing work with WebGL disabled.
 
 ## Run locally
 
@@ -24,5 +24,7 @@ An accepted guest can reserve one of ten seats and vote for one restaurant. A se
 ## Sources
 
 The envelope, wax fragments, glass sculpture, candlesticks and table are geometry lit by a procedural studio environment. Flames and ember particles use GLSL shaders. The pen records normalized strokes that can be drawn on both the letter and the table’s place card. Web Audio synthesizes the opt-in sound effects. The restaurant menus use official branch photography from [Cinnamon Kitchen City](https://www.cinnamon-kitchen.com/london-city/) and [Côte St Katharine Docks](https://www.cote.co.uk/restaurant/st-katharine-docks). Font licences are in `public/fonts`.
+
+The walnut tabletop, upholstery and napkins use locally hosted albedo and normal maps derived from [American Walnut Veneer](https://polyhaven.com/a/american_walnut_veneer), [Leather Red 02](https://polyhaven.com/a/leather_red_02) and [Rough Linen](https://polyhaven.com/a/rough_linen). Poly Haven releases these textures under [CC0](https://polyhaven.com/license).
 
 Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displayed totals add estimated 12.5% discretionary service before rounding each person’s share.

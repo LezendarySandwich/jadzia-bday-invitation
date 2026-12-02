@@ -8,6 +8,7 @@ export interface StudioProps {
   stage:StudioStage;
   seat:number|null;
   occupiedSeats:number[];
+  confirmedSeat?:number|null;
   wideView?:number;
   name:string;
   signature:number[][][];

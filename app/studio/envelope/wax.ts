@@ -1,23 +1,23 @@
 import * as T from "three";
 
-const radius = .425, sectors = 11;
+const radius = .445, sectors = 11;
 const tau = Math.PI * 2;
 const gauss = (x: number, at: number, spread: number) => Math.exp(-Math.pow((x - at) / spread, 2));
 
 function surface(r: number, angle: number, underside = false) {
   const a = angle + .048 * Math.sin(3 * angle + .7) + .055 * Math.sin(4 * angle + r * 4);
-  const edge = 1 + .047 * Math.cos(3 * a + .2) + .028 * Math.cos(6 * a - .8) + .017 * Math.sin(9 * a);
+  const edge = 1 + .035 * Math.cos(3 * a + .2) + .033 * Math.cos(5 * a - .8) + .014 * Math.sin(8 * a) + .007 * Math.cos(13 * a + .4);
   const rr = r * radius * edge;
-  const z = .070 + .011 * gauss(r, .615, .023) - .014 * gauss(r, .735, .05)
-    + (.057 + .008 * Math.sin(a * 5)) * gauss(r, .855 + .018 * Math.cos(3 * a), .078)
-    - .041 * Math.pow(r, 11) + .002 * r * Math.sin(2 * a);
+  const z = .080 + .010 * (1-r*r) + .011 * gauss(r,.635,.024) - .019 * gauss(r,.738,.056)
+    + (.070 + .015*Math.sin(3*a-.7) + .007*Math.cos(5*a)) * gauss(r,.858+.024*Math.cos(2*a),.091)
+    - .054*Math.pow(r,12) + .0038*r*Math.sin(3*a+r);
   return new T.Vector3(rr * Math.cos(a), rr * Math.sin(a) * .96, underside ? .002 : z);
 }
 
 function sealGeometry(sector: number, band: number) {
   const broken = sector >= 0;
   const nr = broken ? 10 : 32, na = broken ? 8 : 110;
-  const points: number[] = [], indices: number[] = [];
+  const points: number[] = [], indices: number[] = [], colors: number[] = [];
   for (let face = 0; face < 2; face++) {
     for (let j = 0; j <= nr; j++) for (let i = 0; i <= na; i++) {
       const a = broken ? tau * (sector + i / na) / sectors : tau * i / na;
@@ -25,6 +25,8 @@ function sealGeometry(sector: number, band: number) {
       const r = broken ? (band === 0 ? split * j / nr : split + (1 - split) * j / nr) : j / nr;
       const v = surface(r, a, face === 1);
       points.push(v.x, v.y, v.z);
+      const dye=.88 + .11*gauss(r,.84,.19) + .04*Math.cos(3*a+.5)*r - .17*gauss(r,.725,.043);
+      colors.push(dye, dye*.97, dye*.97);
       if (i === na || j === nr) continue;
       const p = face * (nr + 1) * (na + 1) + j * (na + 1) + i;
       if (face === 0) indices.push(p, p + na + 1, p + 1, p + 1, p + na + 1, p + na + 2);
@@ -39,7 +41,7 @@ function sealGeometry(sector: number, band: number) {
     edge((j + 1) * (na + 1) + na, j * (na + 1) + na);
   }
   const g = new T.BufferGeometry();
-  g.setAttribute("position", new T.Float32BufferAttribute(points, 3)); g.setIndex(indices); g.computeVertexNormals();
+  g.setAttribute("position", new T.Float32BufferAttribute(points, 3)); g.setAttribute("color",new T.Float32BufferAttribute(colors,3));g.setIndex(indices); g.computeVertexNormals();
   return g;
 }
 
@@ -58,7 +60,7 @@ function impressedJ() {
   curve(3,-2,7,-.6,7,2.7);curve(0,2.5,-2.7,4,-5.2,2.8);curve(-3.7,3.1,-1.6,7.7,3.4,8.1);
   curve(7.5,.7,11,-8.3,12.3,-18.2);curve(1.2,-9.6,1.6,-19.2,.8,-26.4);curve(-7.5,-.7,-15,.9,-19.3,6);
   shape.closePath();
-  return new T.ExtrudeGeometry(shape,{depth:.022,curveSegments:7,bevelEnabled:true,bevelSize:.0042,bevelThickness:.0055,bevelSegments:3});
+  return new T.ExtrudeGeometry(shape,{depth:.028,curveSegments:9,bevelEnabled:true,bevelSize:.0064,bevelThickness:.008,bevelSegments:4});
 }
 
 export function waxSeal() {
@@ -67,14 +69,18 @@ export function waxSeal() {
   group.add(intact, shards);
   shards.visible = false;
   const wax = new T.MeshPhysicalMaterial({
-    color: 0x712535, metalness: .075, roughness: .27, clearcoat: .82, clearcoatRoughness: .12,
+    color: 0x822936, vertexColors:true, metalness: .03, roughness: .30, clearcoat: .76, clearcoatRoughness: .155,
     sheen: .16, sheenColor: new T.Color(0xbc6965), sheenRoughness: .55,
   });
-  const ink = new T.MeshPhysicalMaterial({color: 0xad646b, roughness: .25, metalness: .17, clearcoat: .76, clearcoatRoughness: .16});
+  const ink = new T.MeshPhysicalMaterial({color: 0x9b525b, roughness: .25, metalness: .11, clearcoat: .76, clearcoatRoughness: .16});
   const full = new T.Mesh(sealGeometry(-1, -1), wax);full.name = "Thumb-poured lacquer rim";
   intact.add(full);
   const initial = new T.Mesh(impressedJ(), ink);
-  initial.position.set(0, .006, .076);
+  initial.position.set(0, .006, .092);
+  const dieShadow = new T.Mesh(initial.geometry,new T.MeshStandardMaterial({color:0x501728,roughness:.53}));
+  dieShadow.position.set(.008,-.004,.088);
+  dieShadow.scale.set(1.014,1.014,1);
+  intact.add(dieShadow);
   initial.name = "Raised calligraphic J impression";intact.add(initial);
   const parts: { mesh: T.Mesh; center: T.Vector3; velocity: T.Vector3; spin: T.Vector3 }[] = [];
   const letteringByShard: number[][] = [];

@@ -15,12 +15,18 @@
   position: relative;
   width: min(100%, 510px);
   margin-inline: auto;
+}
+.tracker {
+  position: absolute;
+  inset: -0.65px;
+  pointer-events: none;
   perspective: 1400px;
-  perspective-origin: 50% 48%;
+  perspective-origin: center;
 }
 .tilt,
 .rotor {
-  position: relative;
+  position: absolute;
+  inset: 0;
   transform-style: preserve-3d;
 }
 .tilt {
@@ -30,20 +36,20 @@
 .book[data-signing="true"] .tilt {
   transform: none;
 }
-.rotor {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr);
+.pages {
+  position: relative;
+  width: 100%;
 }
 .face {
-  grid-area: 1/1;
   position: relative;
   min-width: 0;
-  border: 1px solid #978161;
-  backface-visibility: hidden;
-  -webkit-backface-visibility: hidden;
+  border: 1px solid #a99068;
 }
 .front {
-  transform: translateZ(0.8px);
+  min-height: var(--desk-height, 0px);
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
   color: #422824;
   background:
     radial-gradient(
@@ -66,8 +72,7 @@
   z-index: 0;
   background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='164' height='164' viewBox='0 0 164 164'%3E%3Cfilter id='f'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.54 .86' numOctaves='3' stitchTiles='stitch'/%3E%3C/filter%3E%3Cpath fill='%23775439' opacity='.44' filter='url(%23f)' d='M0 0h164v164H0z'/%3E%3C/svg%3E");
   background-size: 145px 145px;
-  opacity: 0.25;
-  mix-blend-mode: multiply;
+  opacity: 0.12;
 }
 .face::after {
   content: "";
@@ -92,24 +97,33 @@
   position: relative;
 }
 .front [data-foil-title] {
-  background-image: linear-gradient(
+  position: relative;
+  color: #865a32;
+  text-shadow: 0 0.45px 0 #f8d69c;
+}
+.front [data-foil-word]::after {
+  content: attr(data-foil-word) / "";
+  position: absolute;
+  inset: 0;
+  padding: inherit;
+  pointer-events: none;
+  font: inherit;
+  letter-spacing: inherit;
+  color: transparent;
+  background: linear-gradient(
     var(--glint-angle),
-    #6f4726 0%,
-    #926333 23%,
-    #764b27 calc(var(--glint-stop) - 15%),
-    #ac8143 var(--glint-stop),
-    #80522b calc(var(--glint-stop) + 15%),
-    #774d27 84%,
-    #9e7137
+    transparent calc(var(--glint-stop) - 19%),
+    #dab67c8c var(--glint-stop),
+    transparent calc(var(--glint-stop) + 18%)
   );
   background-clip: text;
   -webkit-background-clip: text;
-  color: transparent;
-  text-shadow: 0 1px 0 #6844190b;
+  text-shadow: none;
 }
 .reverse {
-  transform: rotateY(180deg) translateZ(0.8px);
-  display: grid;
+  position: absolute;
+  inset: 0;
+  display: flex;
   align-items: center;
   color: #eaddc7;
   border-color: #9e774e;
@@ -126,15 +140,13 @@
     0 4px 0 #6c5544,
     0 19px 45px #0b0308a8;
 }
-.rotor:not([data-turning]) .front {
-  transform: translateZ(0);
-}
-.rotor:not([data-turning]) .reverse {
-  transform: rotateY(180deg);
+.book[data-showing="front"] .reverse,
+.book[data-showing="back"] .front {
+  visibility: hidden;
+  pointer-events: none;
 }
 .reverse::before {
-  mix-blend-mode: soft-light;
-  opacity: 0.62;
+  opacity: 0.09;
 }
 .reverse::after {
   border-image: linear-gradient(
@@ -216,7 +228,8 @@
   position: relative;
   width: 100%;
   aspect-ratio: 1024/430;
-  filter: drop-shadow(1px 4px 4px #190a104d);
+  background: linear-gradient(125deg, #421924, #251019);
+  box-shadow: 1px 4px 8px #190a104d;
 }
 .writing canvas {
   display: block;
@@ -230,6 +243,7 @@
       3 29,
     crosshair;
 }
+.typedFallback,
 .penHint {
   position: absolute;
   inset: 0;
@@ -240,6 +254,14 @@
   font:
     400 clamp(1.8rem, 7vw, 3.15rem) / 1 "Pinyon Script",
     var(--serif, serif);
+}
+.typedFallback {
+  color: #e6c48e;
+  padding-inline: 5%;
+  overflow-wrap: anywhere;
+}
+.writing canvas[data-surface-ready="true"] ~ .typedFallback {
+  display: none;
 }
 .handTools,
 .nameField {
@@ -369,37 +391,41 @@
   height: 0;
   pointer-events: none;
 }
-/* The measured WebGL mesh supplies the stock and the metallic rule below live type. */
+/* Translucent cotton retains a readable printed face even if the GPU surface is cleared. */
 .book[data-stock-active="true"] .front {
   background:
     radial-gradient(
       ellipse at var(--glint-x) var(--glint-y),
-      #fff7df2b,
-      transparent 70%
+      #fff9e830,
+      transparent 72%
     ),
-    linear-gradient(122deg, #f6ebd012, #e6d5b515);
-  box-shadow: 0 17px 43px #10030a74;
-  border-color: #b8996d5e;
+    linear-gradient(122deg, #f7efdfef, #f2e7d2e6 58%, #e9dbbfe0);
+  box-shadow:
+    0 2px 2px #60412735,
+    0 18px 42px #10030a73;
+  border-color: #ac8d653d;
 }
 .book[data-stock-active="true"] .reverse {
   background:
     radial-gradient(
       ellipse at var(--glint-x) var(--glint-y),
-      #77374730,
-      transparent 68%
+      #73333e30,
+      transparent 73%
     ),
-    linear-gradient(110deg, #49212d14, #26111a24);
-  box-shadow: 0 17px 43px #10030a74;
-  border-color: #aa896057;
-}
-.book[data-stock-active="true"] .face::before {
-  opacity: 0.08;
+    linear-gradient(125deg, #4a2130d9, #351520d9 60%, #26111ad9);
+  box-shadow:
+    0 2px 2px #2f101730,
+    0 18px 42px #10030a74;
+  border-color: #aa896052;
 }
 .book[data-stock-active="true"] .face::after {
-  opacity: 0.36;
+  opacity: 0.78;
 }
 @media (forced-colors: active) {
   .book[data-stock-active="true"] .face {
     background: Canvas;
+  }
+  .front [data-foil-word]::after {
+    display: none;
   }
 }
