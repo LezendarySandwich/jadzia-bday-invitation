@@ -67,6 +67,9 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
   let pendingResize=false,painted=0,staticDirty=true,lastGeometry=-100,shift=0,targetShift=0;
   let priorFov=0,priorShift=0;const priorEye=new T.Vector3(99,99,99),priorLook=new T.Vector3(),priorCursor=new T.Vector2(99,99);
   let chairMotionUntil=0;
+  // A CPU renderer can take longer to draw a frame than the entire camera
+  // move. Once measured, keep the same native surfaces and draw on input.
+  let drawOnInput=false;
   const sealUv=new T.Vector2(),committedSeal=new T.Vector2(),imageShift=new T.Vector2();
   let openingStart=0,pointerPresent=false,handAmount=0,lastTelemetry=-1,down:{id:number,x:number,y:number,moved:boolean}|null=null;
 
@@ -114,11 +117,11 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     }
     targetFov=T.MathUtils.radToDeg(2*Math.atan(span/(2*dist)));
     fly=true;orbiting=false;
-    if(snap||motion.matches){
+    if(snap||motion.matches||drawOnInput){
       camera.position.copy(targetEye);look.copy(targetLook);fov=targetFov;shift=targetShift;camera.fov=fov;
       camera.lookAt(look);controls.target.copy(look);camera.updateProjectionMatrix();fly=false;
     }
-    controls.enabled=stage==='table';controls.enableDamping=!motion.matches;
+    controls.enabled=stage==='table';controls.enableDamping=!motion.matches&&!drawOnInput;
     canvas.style.touchAction=controls.enabled?'none':'manipulation';needsDraw=true;
   }
   function resizeTargets() {
@@ -241,7 +244,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     const stockMoved=letter.update({width:screenW,height:screenH,rect:host.getBoundingClientRect(),stage:openingPaper?'letter':props.stage,
       tiltX:cursor.x,tiltY:cursor.y,time,reduced:motion.matches});
     if(stockMoved)needsDraw=true;
-    if(motion.matches&&hasFrame&&!needsDraw&&!fly)return;
+    if((motion.matches||drawOnInput)&&hasFrame&&!needsDraw&&!fly)return;
     const dt=last?clamp((now-last)/1000,.001,.25):1/60;last=now;
     if(!motion.matches)time+=dt;
     if(!lastStats){lastStats=now;lastAdapt=now;}
@@ -255,13 +258,15 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     }else if(props.stage==='table'){controls.update(dt);look.copy(controls.target);}
     camera.fov=fov;camera.setViewOffset(screenW,screenH,0,shift*screenH,screenW,screenH);camera.updateMatrixWorld();
     const progress=props.stage==='opening'?motion.matches?1:clamp((now-openingStart)/(DOLLY_SECONDS*1000),0,1):0;
-    const hero=props.stage==='sealed'&&!htmlVisible||props.stage==='opening'&&!htmlVisible&&progress<.77;
+    // The readable HTML card is already in front. Keep the physical
+    // pocket, hinge and splitting wax visible behind its edges as they depart.
+    const hero=(props.stage==='sealed'&&!htmlVisible)||(props.stage==='opening'&&progress<.77);
     const tabletop=props.stage==='table'||props.stage==='reply';
     envelope.group.visible=hero;if(table)table.group.visible=tabletop;
     if(hero)envelope.update({time,dt,open:progress,htmlVisible,
       tiltX:cursor.x,tiltY:cursor.y,reduced:motion.matches});
     if(tabletop&&table)table.update({time,dt,seat:props.seat,confirmedSeat:props.confirmedSeat,occupiedSeats:props.occupiedSeats,name:props.name,signature:props.signature,
-      hover:hovering,reduced:motion.matches});
+      hover:hovering,reduced:motion.matches||drawOnInput});
     handAmount=T.MathUtils.lerp(handAmount,pointerPresent?1:0,k);
     embers.update(time,ratio*fxScale,camera.position.distanceTo(look),hand,handAmount,screenW<730,motion.matches);
     try{
@@ -287,6 +292,10 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
       if(now-lastStats>=1500){
         const fps=frameCount*1000/(now-lastStats);host.dataset.fps=fps.toFixed(1);
         host.dataset.draws=String(renderer.info.render.calls);host.dataset.ratio=ratio.toFixed(2);
+        if(software&&!drawOnInput&&!motion.matches&&fps<15&&hasFrame){
+          drawOnInput=true;controls.enableDamping=false;
+          if(fly)cameraPlan(true);
+        }
         if(!motion.matches&&now-lastAdapt>6000){
           const next=clamp(fxScale+(fps<26?-.08:fps>53?.04:0),software?.22:.42,software?.44:.78);
           if(Math.abs(next-fxScale)>.025){fxScale=next;pendingResize=true;}
