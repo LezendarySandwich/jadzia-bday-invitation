@@ -1,0 +1,99 @@
+@font-face {
+  font-family: 'Pinyon Script';
+  font-style: normal;
+  font-weight: 400;
+  font-display: swap;
+  src: url('/fonts/pinyon-script.woff') format('woff');
+}
+
+.editor {
+  width: 100%;
+  min-width: 0;
+  max-width: 460px;
+  text-align: left;
+  font: 400 .875rem/1.4 var(--sans, sans-serif);
+  color: #512638;
+}
+.tabs {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  padding: 3px;
+  background: #f0e4d7;
+  border: 1px solid #c9ad99;
+  border-radius: 5px;
+}
+.tabs button {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-height: 35px;
+  min-width: 0;
+  padding: 3px 2px;
+  border: 1px solid transparent;
+  border-radius: 3px;
+  background: transparent;
+  color: #62414a;
+  font: 600 .79rem/1.2 var(--sans, sans-serif);
+}
+.tabs button[aria-selected='true'] {
+  background: #fff9ec;
+  border-color: #d5bba2;
+  color: #702c40;
+  box-shadow: 0 1px 3px #643d4026;
+}
+.tabs svg { width: 17px; height: 17px; }
+.letterIcon { font: italic 500 1.07rem/1 var(--serif, serif); }
+.preview { display: grid; place-items: center; padding: 14px 13px 11px; }
+.card {
+  width: min(98%, 335px);
+  position: relative;
+  isolation: isolate;
+  filter: drop-shadow(2px 4px 3px #63413936);
+}
+.card::before {
+  content: '';
+  position: absolute;
+  inset: 0 -9px 2px 0;
+  background: linear-gradient(89deg, #eddfc2 90%, #a48c6d 99%);
+  clip-path: polygon(1.5% 0, 94.5% 0, 100% 96%, 94.5% 100%, 0 100%);
+  z-index: -1;
+}
+.paper {
+  position: relative;
+  container-type: inline-size;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  width: 100%;
+  min-height: 88px;
+  padding: 7px 14px 5px;
+  border: 1px solid #c6ad86;
+  background: repeating-linear-gradient(7deg, transparent 0 3px, #b99a6d09 3px 4px), linear-gradient(145deg, #fffcf3, #f8efdb 75%, #efe0be);
+  box-shadow: inset 0 0 0 4px #faf1dc, inset 0 0 0 5px #c9ad7f;
+  color: #582137;
+}
+.crest,.flourish { display: flex; align-items: center; justify-content: center; gap: 6px; color: #a4784d; pointer-events: none; }
+.crest i,.flourish i { width: 16px; height: 1px; background: currentColor; opacity: .65; }
+.crest svg { width: 24px; height: 14px; }
+.flourish { gap: 3px; font: 500 11px/1 var(--serif, serif); }
+.flourish i { width: 11px; }
+.lettering { height: clamp(50px, 22cqi, 66px); width: 100%; }
+.lettering { display: grid; place-items: center; font: 400 2.7rem/1.12 'Pinyon Script', var(--serif, serif); text-align: center; overflow-wrap: anywhere; }
+.placeholder { color: #8a625a; }
+.surface { position: relative; width: 100%; }
+.surface canvas { position: absolute; inset: 0; width: 100%; height: 100%; display: block; touch-action: none;
+  cursor: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='32' height='32' viewBox='0 0 32 32'%3E%3Cg stroke='%234a2833' stroke-width='1.2' stroke-linejoin='round'%3E%3Cpath d='m14 12 10-10q1-1 2 0l4 4q1 1 0 2L20 18Z' fill='%23863850'/%3E%3Cpath d='m14 11 7 7-6 8-12 3 3-12Z' fill='%23edcf89'/%3E%3Cpath d='m3 29 10-10'/%3E%3Ccircle cx='13.2' cy='18.8' r='1.5' fill='%23572237'/%3E%3C/g%3E%3C/svg%3E") 3 29, crosshair; }
+.signHint { position: absolute; inset: 0; display: grid; place-items: center; color: #94736c; font: 400 clamp(1.4rem, 11cqi, 2rem)/1 'Pinyon Script', var(--serif, serif); pointer-events: none; }
+.field { display: grid; gap: 5px; }
+.field label { font: 600 .76rem/1.25 var(--sans, sans-serif); }
+.field input { box-sizing: border-box; width: 100%; min-width: 0; min-height: 38px; border: 1px solid #b99586; border-radius: 3px; color: #502532; background: #fffaf0; padding: 7px 10px; font: 400 1rem/1.25 var(--sans, sans-serif); }
+.field input::placeholder { color: #856970; }
+.handTools { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 2px 8px; }
+.handTools p { max-width: 230px; flex: 1 1 145px; margin: 0; color: #70535c; font-size: .75rem; line-height: 1.4; }
+.toolRow { display: inline-flex; gap: 5px; }
+.toolRow button { display: inline-flex; align-items: center; justify-content: center; gap: 3px; min-height: 35px; padding: 4px 5px; border: 0; background: transparent; color: #742d42; font: 600 .75rem/1 var(--sans, sans-serif); text-decoration: underline; text-underline-offset: 3px; }
+.toolRow button:disabled { color: #826e71; cursor: default; text-decoration: none; }
+.toolRow svg { width: 15px; height: 15px; }
+.status { display: block; margin-top: 3px; font-size: .76rem; }
+.status:empty { display: none; }

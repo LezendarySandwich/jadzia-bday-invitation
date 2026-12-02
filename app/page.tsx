@@ -1,158 +1,464 @@
 "use client";
+
 import { useEffect, useRef, useState } from "react";
+import DiningScene from "./scene/DiningScene";
+import Envelope from "./stationery/Envelope";
+import FoilCard from "./stationery/FoilCard";
+import PlaceEditor from "./places/PlaceEditor";
+import SeatPicker from "./places/SeatPicker";
 import MenuComparison from "./MenuComparison";
 import Books from "./Books";
-import GuestChair from "./GuestChair";
-import { Bow, Icon } from "./Ornaments";
+import useSupperAudio from "./experience/useSupperAudio";
+import {
+  useGuest,
+  type Change,
+  type Ink,
+  type Venue,
+} from "./experience/useGuest";
 
-type Venue = "cinnamon" | "cote";
-type Reply = "yes" | "no";
-type View = { rsvp: Reply | null; name: string; vote: Venue | null; counts: Record<Venue,number> };
-type Change = { rsvp: Reply; name: string } | { vote: Venue };
-const empty: View = { rsvp: null, name: "", vote: null, counts: { cinnamon: 0, cote: 0 } };
-const key = "jadzia-invitation-id";
-function guestId() {
-  const invite = new URLSearchParams(location.hash.slice(1)).get("invite");
-  let saved: string | null = null;
-  try { saved = localStorage.getItem(key); } catch {}
-  const id = [invite, saved].find(value => value && /^[a-f0-9]{64}$/i.test(value))?.toLowerCase()
-    ?? Array.from(crypto.getRandomValues(new Uint8Array(32)), byte => byte.toString(16).padStart(2, "0")).join("");
-  try {
-    localStorage.setItem(key, id);
-    if (invite) history.replaceState(null, "", location.pathname);
-  } catch {
-    history.replaceState(null, "", location.pathname + "#invite=" + id);
-  }
-  return id;
+type Panel = "sealed" | "invite" | "custom" | "pick" | "table" | "reply";
+const seats = Array.from({ length: 10 }, (_, i) => i + 1);
+
+function SoundGlyph({ on }: { on: boolean }) {
+  return (
+    <svg
+      aria-hidden="true"
+      width="19"
+      height="18"
+      viewBox="0 0 24 20"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.4"
+      strokeLinecap="round"
+    >
+      <path d="M2 8h4l5-4v12l-5-4H2Z" />
+      {on ? (
+        <>
+          <path d="M15 6q4 4 0 8m3-11q7 7 0 14" />
+        </>
+      ) : (
+        <path d="m16 7 5 6m0-6-5 6" />
+      )}
+    </svg>
+  );
 }
-async function read(id: string, signal?: AbortSignal): Promise<View> {
-  const response = await fetch("/api/guest", { headers: { "X-Guest-Token": id }, cache: "no-store", signal: signal ? AbortSignal.any([signal, AbortSignal.timeout(15000)]) : AbortSignal.timeout(15000) });
-  if (!response.ok) throw new Error();
-  return response.json();
+function Flourish() {
+  return (
+    <div className="flourish" aria-hidden="true">
+      <span />✧<span />
+    </div>
+  );
 }
+function EventLine() {
+  return (
+    <p className="event-line">
+      Saturday 12 December · Around 8 pm · East London
+    </p>
+  );
+}
+
 export default function Invitation() {
-  const token = useRef("");
-  const active = useRef(false);
-  const [view, setView] = useState<View>(empty);
+  const guest = useGuest(),
+    audio = useSupperAudio();
+  const v = guest.view;
+  const [panel, setPanel] = useState<Panel>("sealed");
+  const [cracking, setCracking] = useState(false);
   const [name, setName] = useState("");
-  const [busy, setBusy] = useState(true);
-  const [ready, setReady] = useState(false);
-  const [error, setError] = useState("");
-  const [retry, setRetry] = useState<Change | null>(null);
-  const [seatMoment, setSeatMoment] = useState(false);
-  const [editing, setEditing] = useState(false);
+  const [signature, setSignature] = useState<Ink>([]);
+  const [seat, setSeat] = useState<number | null>(null);
+  const [celebration, setCelebration] = useState(0);
   const [openMenu, setOpenMenu] = useState<Venue | null>(null);
-  const [copied, setCopied] = useState("");
+  const [copyStatus, setCopyStatus] = useState("");
   const [manualLink, setManualLink] = useState("");
-  const [loadKey, setLoadKey] = useState(0);
-  const receipt = useRef<HTMLDivElement>(null);
+  const [seatError, setSeatError] = useState("");
+  const panelTitle = useRef<HTMLHeadingElement>(null);
+  const initialGuest = useRef(false);
+  const pendingPanel = useRef<Panel | null>(null);
+  const firstFree = seats.find((n) => !v.occupiedSeats.includes(n)) ?? null;
+  const draftSeat = seat ?? v.seat ?? firstFree;
+  const editing = panel === "custom" || panel === "pick" || panel === "table";
+  const sceneStage =
+    panel === "sealed" && !cracking
+      ? "sealed"
+      : panel === "table"
+        ? "preview"
+        : editing
+          ? "seating"
+          : panel === "reply" && v.rsvp === "yes"
+            ? "seated"
+            : "invite";
+  const sceneSeat = editing ? draftSeat : panel === "reply" ? v.seat : null;
+
   useEffect(() => {
-    const controller = new AbortController();
-    token.current = guestId();
-    setBusy(true);
-    read(token.current, controller.signal).then(data => {
-      setView(data); setName(data.name); setError(""); setReady(true);
-    }).catch(() => {
-      if (!controller.signal.aborted) setError("Your reply couldn’t be loaded. Try again when you’re connected.");
-    }).finally(() => { if (!controller.signal.aborted) setBusy(false); });
-    return () => controller.abort();
-  }, [loadKey]);
-  useEffect(() => {
-    if (!ready || view.rsvp !== "yes") return;
-    let cancelled = false;
-    let revision = 0;
-    async function refresh() {
-      if (document.hidden || active.current) return;
-      const current = ++revision;
-      try {
-        const data = await read(token.current);
-        if (!cancelled && !active.current && revision === current) {
-          setView(previous => ({ ...previous, counts: data.counts }));
-        }
-      } catch { /* Keep the last confirmed tally until the next refresh. */ }
+    if (!guest.ready || initialGuest.current) return;
+    initialGuest.current = true;
+    setName(v.name);
+    setSignature(v.signature);
+    setSeat(v.seat);
+    if (pendingPanel.current === "invite" && v.rsvp) setPanel("reply");
+  }, [guest.ready, v.name, v.signature, v.seat, v.rsvp]);
+
+  function go(where: Panel) {
+    pendingPanel.current = where;
+    setPanel(where);
+    setSeatError("");
+    guest.clearError();
+    requestAnimationFrame(() => {
+      window.scrollTo({ top: 0, behavior: "instant" });
+      panelTitle.current?.focus({ preventScroll: true });
+    });
+  }
+  function edit(where: "custom" | "pick" | "invite") {
+    if (panel === "reply") {
+      setName(v.name);
+      setSignature(v.signature);
+      setSeat(v.seat);
     }
-    const timer = window.setInterval(refresh, 25000);
-    window.addEventListener("focus", refresh);
-    return () => { cancelled = true; clearInterval(timer); window.removeEventListener("focus", refresh); };
-  }, [ready, view.rsvp, view.vote, busy]);
+    go(where);
+  }
   async function save(change: Change) {
-    if (!ready || active.current) return;
-    active.current = true; setBusy(true); setError(""); setRetry(null);
-    try {
-      const response = await fetch("/api/guest", { method:"POST", headers: { "Content-Type":"application/json" }, cache:"no-store", body: JSON.stringify({ token:token.current, ...change }), signal: AbortSignal.timeout(15000) });
-      if (!response.ok) throw new Error();
-      const data: View = await response.json();
-      setSeatMoment("rsvp" in change && data.rsvp === "yes" && view.rsvp !== "yes");
-      setView(data); setName(data.name);
-      if ("rsvp" in change) {
-        setEditing(false); setOpenMenu(null);
-        requestAnimationFrame(() => receipt.current?.focus({preventScroll: true}));
+    const data = await guest.send(change);
+    if (!data) return;
+    if ("rsvp" in change) {
+      if (data.rsvp === "yes" && (v.rsvp !== "yes" || v.seat !== data.seat)) {
+        setCelebration((previous) => previous + 1);
+        audio.play("glass");
       }
-    } catch {
-      setRetry(change); setError("Your change couldn’t be confirmed. Please try again.");
-    } finally { active.current = false; setBusy(false); }
+      setName(data.name);
+      setSignature(data.signature);
+      setSeat(data.seat);
+      setOpenMenu(null);
+      go("reply");
+    }
+  }
+  function accept() {
+    const chosen = draftSeat;
+    if (!chosen || v.occupiedSeats.includes(chosen)) {
+      go("pick");
+      setSeatError(
+        chosen
+          ? "Please choose an available chair."
+          : "All ten chairs are taken. Check back if someone changes their reply.",
+      );
+      return;
+    }
+    void save({ rsvp: "yes", seat: chosen, name: name.trim(), signature });
   }
   async function copyLink() {
-    const url = location.origin + location.pathname + "#invite=" + token.current;
-    try { await navigator.clipboard.writeText(url); setCopied("Personal link copied."); }
-    catch { setManualLink(url); setCopied("Copy this private link to open your reply on another device."); }
+    const url = guest.link();
+    try {
+      await navigator.clipboard.writeText(url);
+      setCopyStatus("Personal invitation link copied.");
+    } catch {
+      setManualLink(url);
+      setCopyStatus(
+        "Copy this private link to open your reply on another device.",
+      );
+    }
   }
-  const showingInvite = !view.rsvp || editing;
-  function editReply() {
-    setEditing(true); setSeatMoment(false); setError(""); setRetry(null);
-    requestAnimationFrame(() => document.getElementById("title")?.focus({preventScroll:true}));
-  }
-  const feedback = error && <div role="alert" className="feedback">{error} <button type="button" onClick={() => retry ? save(retry) : setLoadKey(n => n+1)} disabled={busy}>Try again</button></div>;
-  return <>
-    <header className="mast">
-      <div className="mast-inner">
-        <a href="#table" className="wordmark"><Bow/>A table for Jadzia</a>
-        <span className="host-mark"><Icon name="mail"/>From Sanskar Mani</span>
+  const feedback = (guest.error || seatError) && (
+    <div className="feedback" role="alert">
+      {guest.error || seatError}{" "}
+      {guest.retry ? (
+        <button disabled={guest.busy} onClick={() => void save(guest.retry!)}>
+          Try again
+        </button>
+      ) : !guest.ready ? (
+        <button onClick={() => void guest.refresh(true)}>Try again</button>
+      ) : guest.error && panel !== "pick" ? (
+        <button onClick={() => go("pick")}>Choose a seat</button>
+      ) : null}
+    </div>
+  );
+  const disabled = guest.busy || !guest.ready;
+  const busyLabel = guest.busy ? "Saving…" : undefined;
+
+  return (
+    <div className={"supper-app panel-" + panel}>
+      <div className="world">
+        <DiningScene
+          stage={sceneStage}
+          seat={sceneSeat}
+          name={editing ? name : v.name}
+          signature={editing ? signature : v.signature}
+          celebration={celebration}
+          occupiedSeats={v.occupiedSeats}
+          onSeatPick={(n) => {
+            setSeat(n);
+            setSeatError("");
+            guest.clearError();
+          }}
+        />
       </div>
-    </header>
-    <main id="table">
-      <section className={"dining-room" + (view.rsvp === "yes" && !editing ? " seated" : "") + (seatMoment ? " chairs-in" : "")} aria-label="Jadzia’s birthday table">
-        <div className="tabletop"><picture>
-          <source media="(max-width: 640px)" srcSet="/birthday-table-portrait.webp"/>
-          <img src="/birthday-table-overhead.webp" alt="Looking down at Jadzia’s birthday table, with a cherry-pink candlelit cake, a scalloped plate and satin bows." width="1680" height="1120" fetchPriority="high"/>
-        </picture></div>
-        <div className="table-content">
-          {showingInvite ? <div className="menu-paper letter">
-            <div className="menu-print">
-              <div className="salutation"><span/>You’re invited<span/></div>
-              <h1 id="title" tabIndex={-1}><i>Jadzia’s</i><span>26th birthday dinner</span></h1>
-              <div className="date-block"><time dateTime="2026-12-12">Saturday 12 December 2026</time><span>Around 8 pm · East London</span></div>
-              <div className="letter-copy"><p><span className="full-note">Come dress up, share a meal and celebrate Jadzia with us. There’ll be ten around the table, and I’d love you to be one of them.</span><span className="short-note">Come dress up and celebrate Jadzia with me. There’s a place for you at our table of ten.</span></p><p className="signature">Love, Sanskar</p></div>
-              <div className="rsvp">
-                <div className="actions"><button className="yes" disabled={busy || !ready} aria-pressed={view.rsvp === "yes"} onClick={() => save({rsvp:"yes",name:name.trim()})}><Icon name="heart"/>I’ll be there</button><button className="no" disabled={busy || !ready} aria-pressed={view.rsvp === "no"} onClick={() => save({rsvp:"no",name:name.trim()})}>Can’t make it</button></div>
-                <details className="name-details"><summary>Personalise your place card</summary><label htmlFor="name">First name <span>(optional)</span></label><input id="name" autoComplete="given-name" maxLength={40} value={name} onChange={e => setName(e.target.value)} placeholder="Your first name"/></details>
-                {editing && <button className="plain-button" onClick={()=>{setEditing(false);setName(view.name);setError("");setRetry(null);requestAnimationFrame(()=>receipt.current?.focus())}}>Back to my reply</button>}
-                {feedback}
+      <div className="stage-shade" aria-hidden="true" />
+      <div className="room-input" aria-hidden="true" />
+      <header className="mast">
+        <span className="brand">
+          <span aria-hidden="true" className="cypher">
+            J
+          </span>
+          Jadzia’s birthday dinner
+        </span>
+        <button
+          type="button"
+          className="sound"
+          aria-pressed={audio.audible}
+          onClick={() => void audio.toggle()}
+        >
+          <SoundGlyph on={audio.audible} />
+          {audio.audible ? "Sound on" : "Sound off"}
+        </button>
+      </header>
+      <main className="stage" id="invitation">
+        <div className="station">
+          {panel === "sealed" && (
+            <section className="ritual" aria-labelledby="sealed-title">
+              <p className="eyebrow">
+                <span /> From Sanskar Mani
+              </p>
+              <h1 id="sealed-title">
+                You’re <em>invited.</em>
+              </h1>
+              <Envelope
+                onCrack={() => {
+                  setCracking(true);
+                  audio.play("paper");
+                }}
+                onOpen={() => go(v.rsvp ? "reply" : "invite")}
+              />
+              <p className="seal-hint">
+                <span aria-hidden="true">✧</span> Break the wax seal
+              </p>
+            </section>
+          )}
+          {panel === "invite" && (
+            <FoilCard>
+              <article className="letter paper">
+                <div className="letter-inner">
+                  <p className="paper-kicker">An invitation to dinner</p>
+                  <h1 ref={panelTitle} tabIndex={-1}>
+                    <em className="foil-title">Jadzia’s</em>
+                    <span>26th birthday dinner</span>
+                  </h1>
+                  <Flourish />
+                  <div className="date">
+                    <time dateTime="2026-12-12">Saturday 12 December 2026</time>
+                    <p>Around 8 pm · East London</p>
+                  </div>
+                  <p className="note">
+                    Come dress up, share a meal and celebrate Jadzia with us.
+                    There’ll be ten around the table, and I’d love you to be one
+                    of them.
+                  </p>
+                  <p className="signature">Love, Sanskar</p>
+                  <div className="actions">
+                    <button
+                      className="primary"
+                      onClick={accept}
+                      disabled={disabled}
+                      aria-pressed={v.rsvp === "yes"}
+                    >
+                      {busyLabel ?? "I’ll be there"}
+                    </button>
+                    <button
+                      className="secondary"
+                      onClick={() =>
+                        void save({ rsvp: "no", name: name.trim(), signature })
+                      }
+                      disabled={disabled}
+                      aria-pressed={v.rsvp === "no"}
+                    >
+                      Can’t make it
+                    </button>
+                  </div>
+                  <div className="paper-links">
+                    <button
+                      disabled={!guest.ready}
+                      onClick={() => edit("custom")}
+                    >
+                      Personalise your place card
+                    </button>
+                    <button
+                      disabled={!guest.ready}
+                      onClick={() => edit("pick")}
+                    >
+                      Choose your seat
+                    </button>
+                  </div>
+                  {feedback}
+                </div>
+              </article>
+            </FoilCard>
+          )}
+          {(panel === "custom" || panel === "pick") && (
+            <section className="workbench paper">
+              <div className="work-head">
+                <p className="paper-kicker">Jadzia’s birthday dinner</p>
+                <button
+                  className="back"
+                  onClick={() => go(v.rsvp ? "reply" : "invite")}
+                >
+                  Back
+                </button>
               </div>
-            </div>
-          </div> : <div className={"seating" + (view.rsvp === "no" ? " declined" : "")}>
-            <div className="placecard" ref={receipt} tabIndex={-1}>
-              <div className="place-face"><Bow/>
-                <h1>{view.rsvp === "yes" ? view.name || "Your seat" : "We’ll miss you."}</h1>
-                <p>{view.rsvp === "yes" ? "We’ve saved you a seat." : "Thanks for letting me know. Love, Sanskar"}</p>
+              <h1 ref={panelTitle} tabIndex={-1}>
+                {panel === "custom" ? "Your place card" : "Choose your seat"}
+              </h1>
+              <div className="work-tabs" aria-label="Personalise your place">
+                <button
+                  aria-pressed={panel === "custom"}
+                  onClick={() => go("custom")}
+                >
+                  Place card
+                </button>
+                <button
+                  aria-pressed={panel === "pick"}
+                  onClick={() => go("pick")}
+                >
+                  Seating plan
+                </button>
               </div>
-            </div>
-            {view.rsvp === "yes" && <>
-              <h2 className="choose-title" id="poll-title">Help us choose where to celebrate.</h2>
-              <Books vote={view.vote} counts={view.counts} onOpen={setOpenMenu}/>
-            </>}
-            <div className="reply-tools">
-              <p>Saturday 12 December · Around 8 pm · East London</p>
-              <div><button onClick={editReply}>Edit my RSVP</button><button onClick={copyLink}><Icon name="link"/>Copy my personal link</button></div>
-              <span role="status">{copied}</span>{manualLink && <input aria-label="Your private invitation link" value={manualLink} readOnly onFocus={e=>e.target.select()}/>}
+              {panel === "custom" ? (
+                <PlaceEditor
+                  name={name}
+                  signature={signature}
+                  onChange={(n, ink) => {
+                    setName(n);
+                    setSignature(ink);
+                  }}
+                />
+              ) : (
+                <SeatPicker
+                  seat={draftSeat}
+                  occupiedSeats={v.occupiedSeats}
+                  onChoose={(n) => {
+                    setSeat(n);
+                    setSeatError("");
+                    guest.clearError();
+                  }}
+                />
+              )}
+              {panel === "pick" && (
+                <p className="scene-hint">
+                  Choose a chair on the plan or tap one in the room.
+                </p>
+              )}
+              <div className="work-actions">
+                <button className="secondary" onClick={() => go("table")}>
+                  Preview at the table
+                </button>
+                <button
+                  className="primary"
+                  disabled={disabled}
+                  onClick={accept}
+                >
+                  {busyLabel ??
+                    (v.rsvp === "yes" ? "Save my place" : "I’ll be there")}
+                </button>
+              </div>
+              {feedback}
+            </section>
+          )}
+          {panel === "table" && (
+            <section className="table-caption">
+              <p className="eyebrow">Place card preview</p>
+              <h1 ref={panelTitle} tabIndex={-1}>
+                {draftSeat ? "Seat " + draftSeat : "Your place"}
+              </h1>
+              <div className="preview-controls">
+                <button onClick={() => go("custom")}>Edit place card</button>
+                <button onClick={() => go("pick")}>Choose a seat</button>
+                <button
+                  className="confirm-dark"
+                  onClick={accept}
+                  disabled={disabled}
+                >
+                  {busyLabel ??
+                    (v.rsvp === "yes" ? "Save my place" : "I’ll be there")}
+                </button>
+              </div>
+              {feedback}
+            </section>
+          )}
+          {panel === "reply" && (
+            <section className="receipt paper">
+              <p className="paper-kicker">
+                {v.rsvp === "yes" && v.seat
+                  ? "Seat " + v.seat + " · East London"
+                  : "A note from Sanskar"}
+              </p>
+              <h1 ref={panelTitle} tabIndex={-1}>
+                {v.rsvp === "yes"
+                  ? "We’ve saved you a seat."
+                  : "We’ll miss you."}
+              </h1>
+              {v.rsvp === "yes" ? (
+                <>
+                  <p className="reply-note">
+                    {v.name ? (
+                      <>
+                        <em>{v.name}</em>, help us choose where to celebrate.
+                      </>
+                    ) : (
+                      "Help us choose where to celebrate."
+                    )}
+                  </p>
+                  <Books vote={v.vote} counts={v.counts} onOpen={setOpenMenu} />
+                </>
+              ) : (
+                <p className="reply-note">
+                  Thanks for letting me know. <em>Love, Sanskar</em>
+                </p>
+              )}
+              <EventLine />
+              <div className="paper-links reply-links">
+                {v.rsvp === "yes" && (
+                  <button
+                    onClick={() => {
+                      setName(v.name);
+                      setSignature(v.signature);
+                      setSeat(v.seat);
+                      go(v.seat ? "table" : "pick");
+                    }}
+                  >
+                    {v.seat ? "See my place" : "Choose a seat"}
+                  </button>
+                )}
+                <button onClick={() => edit("invite")}>Edit my RSVP</button>
+                <button onClick={() => void copyLink()}>
+                  Copy my personal link
+                </button>
+              </div>
+              <span role="status">{copyStatus}</span>
+              {manualLink && (
+                <input
+                  aria-label="Your private invitation link"
+                  readOnly
+                  value={manualLink}
+                  onFocus={(e) => e.target.select()}
+                />
+              )}
               {!openMenu && feedback}
-            </div>
-          </div>}
+            </section>
+          )}
         </div>
-        <GuestChair seated={!showingInvite && view.rsvp==="yes"} disabled={busy || !ready} onTakeSeat={()=>save({rsvp:"yes",name:name.trim()})}/>
-      </section>
-      {view.rsvp === "yes" && <MenuComparison venue={openMenu} onOpen={setOpenMenu} onClose={()=>setOpenMenu(null)} vote={view.vote} counts={view.counts} busy={busy} onVote={vote=>save({vote})} feedback={feedback}/>}
-    </main>
-    <footer><span>With love from <strong>Sanskar Mani.</strong></span><span>Designed with a little help from ChatGPT.</span></footer>
-  </>;
+      </main>
+      <footer>
+        With love from Sanskar Mani.{" "}
+        <span>Designed with a little help from ChatGPT.</span>
+      </footer>
+      {v.rsvp === "yes" && (
+        <MenuComparison
+          venue={openMenu}
+          onOpen={setOpenMenu}
+          onClose={() => setOpenMenu(null)}
+          vote={v.vote}
+          counts={v.counts}
+          busy={guest.busy}
+          onVote={(vote) => void save({ vote })}
+          feedback={feedback}
+        />
+      )}
+    </div>
+  );
 }

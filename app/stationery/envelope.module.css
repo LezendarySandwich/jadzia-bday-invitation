@@ -1,0 +1,138 @@
+.scene {
+  --wax-split: 0;
+  --camera: 0;
+  --flap: 0deg;
+  --lift: 0%;
+  --unfold: 81deg;
+  --grain: url("data:image/svg+xml,%3Csvg viewBox='0 0 150 150' xmlns='http://www.w3.org/2000/svg'%3E%3Cfilter id='g'%3E%3CfeTurbulence type='fractalNoise' baseFrequency='.72 .52' numOctaves='3' stitchTiles='stitch'/%3E%3CfeColorMatrix type='saturate' values='0'/%3E%3C/filter%3E%3Cpath fill='%23776759' filter='url(%23g)' d='M0 0h150v150H0z'/%3E%3C/svg%3E");
+  position: relative;
+  display: block;
+  width: min(100%, 495px);
+  margin-inline: auto;
+  padding: 0;
+  background: transparent;
+  border: none;
+  border-radius: 6px;
+  perspective: 1050px;
+  color: #684533;
+  text-align: center;
+  cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
+  touch-action: manipulation;
+}
+.scene:focus-visible { outline: 3px solid #795070; outline-offset: 9px; }
+.envelope {
+  display: block;
+  position: relative;
+  width: 100%;
+  aspect-ratio: 560 / 354;
+  transform-style: preserve-3d;
+  transform: rotateZ(-3deg) rotateX(calc(6deg - var(--camera) * 13deg)) rotateY(calc(-4deg + var(--camera) * 4deg)) translateY(calc(var(--camera) * 7%)) scale(calc(1 + var(--camera) * .038));
+  border-radius: 3px 4px 5px 4px;
+  box-shadow: 0 2px 1px #856a55, 0 4px 1px #c1a284, 0 6px 4px #452d2840, 2px 13px 16px -5px #4b322a55, 8px 28px 23px -18px #442b2550;
+}
+.envelope, .envelope * { box-sizing: border-box; pointer-events: none; }
+.back, .pocket, .flap, .letter, .seal { position: absolute; display: block; }
+.back {
+  inset: 0;
+  border: 1px solid #a68a72;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at 47% 0, #af8c76 0, #d6b99a 73%);
+}
+.back::after, .pocket::after, .flap::after, .letter::after, .letterFold::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  background-image: var(--grain);
+  background-size: 128px 128px;
+  opacity: .22;
+  mix-blend-mode: multiply;
+  pointer-events: none;
+}
+.pocket {
+  inset: 0;
+  z-index: 4;
+  clip-path: polygon(0 0, 50% 47%, 100% 0, 100% 100%, 0 100%);
+  transform: translateZ(3px);
+}
+.pocket svg, .flap svg { display: block; width: 100%; height: 100%; }
+.inscription {
+  position: absolute;
+  bottom: 8.5%;
+  inset-inline: 0;
+  color: #78503e;
+  font: italic 500 clamp(26px, 3.4vw, 43px)/1 var(--serif, Georgia, serif);
+  text-shadow: 0 1px #fcf0d9;
+  letter-spacing: -.048em;
+  transform: rotate(-4deg);
+}
+.flap {
+  z-index: 5;
+  inset: 0 0 auto;
+  height: 60%;
+  filter: drop-shadow(0 3px 2px #4e342d61);
+  transform-origin: 50% 0;
+  transform: translateZ(6px) rotateX(var(--flap));
+}
+.flap::after { clip-path: polygon(0 0, 100% 0, 54% 92%, 51.5% 95%, 49.5% 95.4%, 46% 92%); opacity: .26; }
+.scene[data-flap="back"] .flap { z-index: 1; }
+.letter {
+  z-index: 2;
+  inset: 5% 4% 17%;
+  transform: translateZ(1px) translateY(var(--lift));
+  transform-style: preserve-3d;
+  background: linear-gradient(155deg,#ffecde,#efcfc6);
+  border: 1px solid #c89d9b;
+  border-radius: 2px;
+  box-shadow: 0 -2px 5px #57364127;
+}
+.letter::before, .letterFold::before { content: ""; position: absolute; inset: 4%; border: 1px solid #cfa6a1; }
+.letterFold {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(168deg,#fff1e6,#f0d0ca);
+  border: 1px solid #c5a09a;
+  transform-origin: 50% 95%;
+  transform: rotateX(var(--unfold));
+}
+.letterFold span { color: #774651; font: italic 500 clamp(26px,4vw,49px)/1 var(--serif,Georgia,serif); }
+.seal {
+  z-index: 6;
+  width: 23%;
+  aspect-ratio: 1;
+  left: 50%;
+  top: 55%;
+  transform: translate3d(-50%, -50%, 10px) rotate(-6deg);
+  filter: drop-shadow(1px 3px 2px #4b2b275f);
+}
+.waxLeft, .waxRight, .stamp { position: absolute; display: block; inset: 0; width: 100%; height: 100%; }
+.waxLeft {
+  clip-path: polygon(0 0, 58% 0, 52% 28%, 55% 44%, 47% 55%, 52% 69%, 45% 79%, 47% 101%, 0 101%);
+  transform: translate(calc(-12% * var(--wax-split)), calc(5% * var(--wax-split))) rotate(calc(-11deg * var(--wax-split)));
+}
+.waxRight {
+  clip-path: polygon(57% 0, 100% 0, 100% 101%, 46% 101%, 44% 79%, 51% 69%, 46% 55%, 54% 44%, 51% 28%);
+  transform: translate(calc(12% * var(--wax-split)), calc(13% * var(--wax-split))) rotate(calc(12deg * var(--wax-split)));
+}
+.foilCard {
+  position: relative;
+  width: 100%;
+  --foil-x: 45%;
+  --foil-y: 38%;
+  --foil-rx: 0deg;
+  --foil-ry: 0deg;
+  transform: perspective(1150px) rotateX(var(--foil-rx)) rotateY(var(--foil-ry));
+  transform-style: preserve-3d;
+}
+.foilCard::after {
+  content: "";
+  pointer-events: none;
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: radial-gradient(ellipse at var(--foil-x) var(--foil-y), #f9d9a511, transparent 41%);
+}
+@media(max-width:650px){.scene{max-width:350px}.inscription{font-size:clamp(26px,7.8vw,33px)}}
+@media(prefers-reduced-motion:reduce){.foilCard{transform:none}}

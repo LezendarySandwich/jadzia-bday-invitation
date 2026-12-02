@@ -1,0 +1,105 @@
+{
+  "version": "6",
+  "dialect": "sqlite",
+  "id": "ca3e1fd0-a994-4850-a954-e17d8b6f5aba",
+  "prevId": "aa037e02-038f-4733-9a0e-5896b401e49d",
+  "tables": {
+    "guests": {
+      "name": "guests",
+      "columns": {
+        "token_hash": {
+          "name": "token_hash",
+          "type": "text",
+          "primaryKey": true,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "name": {
+          "name": "name",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "''"
+        },
+        "rsvp": {
+          "name": "rsvp",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false
+        },
+        "vote": {
+          "name": "vote",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "seat": {
+          "name": "seat",
+          "type": "integer",
+          "primaryKey": false,
+          "notNull": false,
+          "autoincrement": false
+        },
+        "signature": {
+          "name": "signature",
+          "type": "text",
+          "primaryKey": false,
+          "notNull": true,
+          "autoincrement": false,
+          "default": "'[]'"
+        }
+      },
+      "indexes": {
+        "guests_seat_unique": {
+          "name": "guests_seat_unique",
+          "columns": [
+            "seat"
+          ],
+          "isUnique": true
+        }
+      },
+      "foreignKeys": {},
+      "compositePrimaryKeys": {},
+      "uniqueConstraints": {},
+      "checkConstraints": {
+        "attending_to_take_seat": {
+          "name": "attending_to_take_seat",
+          "value": "\"guests\".\"seat\" IS NULL OR (typeof(\"guests\".\"seat\") = 'integer' AND \"guests\".\"seat\" BETWEEN 1 AND 10 AND \"guests\".\"rsvp\" = 'yes')"
+        },
+        "token_hash_format": {
+          "name": "token_hash_format",
+          "value": "length(\"guests\".\"token_hash\") = 64 AND \"guests\".\"token_hash\" NOT GLOB '*[^0-9a-f]*'"
+        },
+        "name_length": {
+          "name": "name_length",
+          "value": "length(\"guests\".\"name\") <= 40"
+        },
+        "rsvp_choices": {
+          "name": "rsvp_choices",
+          "value": "\"guests\".\"rsvp\" IN ('yes', 'no')"
+        },
+        "vote_choices": {
+          "name": "vote_choices",
+          "value": "\"guests\".\"vote\" IN ('cinnamon', 'cote')"
+        },
+        "attending_to_vote": {
+          "name": "attending_to_vote",
+          "value": "\"guests\".\"vote\" IS NULL OR \"guests\".\"rsvp\" = 'yes'"
+        }
+      }
+    }
+  },
+  "views": {},
+  "enums": {},
+  "_meta": {
+    "schemas": {},
+    "tables": {},
+    "columns": {}
+  },
+  "internal": {
+    "indexes": {}
+  }
+}

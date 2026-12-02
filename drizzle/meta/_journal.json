@@ -8,6 +8,13 @@
       "when": 1796166365755,
       "tag": "0000_sloppy_sister_grimm",
       "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "6",
+      "when": 1796212017389,
+      "tag": "0001_guest_seats_and_signatures",
+      "breakpoints": true
     }
   ]
 }

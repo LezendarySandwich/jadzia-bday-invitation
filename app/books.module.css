@@ -26,16 +26,16 @@
   container-type: inline-size;
 }
 .cinnamon {
-  --cover: #e6aa8e;
-  --print: #502d28;
-  --edge: #9a6452;
-  --detail: #a26452;
+  --cover: #71404a;
+  --print: #fff0d4;
+  --edge: #542632;
+  --detail: #c49b76;
 }
 .cote {
-  --cover: #cfdbc4;
-  --print: #2a453c;
-  --edge: #829580;
-  --detail: #809481;
+  --cover: #415046;
+  --print: #fff2d9;
+  --edge: #2b352f;
+  --detail: #b7ab83;
   transform: perspective(650px) rotateY(-5deg) rotateZ(2.4deg);
 }
 .face {
