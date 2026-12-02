@@ -24,3 +24,6 @@
 .group p { margin: 0; }
 .action { display: inline-block; border-radius: 99px; padding: 9px 17px; border: 1px solid var(--wine); background: transparent; color: var(--wine); text-decoration: none; font: 500 .9rem var(--sans); }
 .action:hover { background: var(--wine); color: var(--cream); }
+.preference, .group .available { font-size: .83rem; color: var(--muted); line-height: 1.55; }
+.preference { margin-top: 3px; }
+.group .available { margin-top: 12px; }

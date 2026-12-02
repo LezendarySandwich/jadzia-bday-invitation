@@ -33,4 +33,4 @@ Three-course food prices are stored in pence in `app/restaurantMenus.ts`. Displa
 
 ## Host guest list
 
-Open `/admin` and sign in with the site owner's ChatGPT account to view current replies. The server checks the Sites-authenticated identity against the `RSVP_ADMIN_EMAIL` runtime secret before reading names, RSVP statuses and seat numbers.
+Open `/admin` and sign in with the site owner's ChatGPT account to view current replies. The server checks the Sites-authenticated identity against the `RSVP_ADMIN_EMAIL` runtime secret before reading names, RSVP statuses, seat assignments and restaurant votes.

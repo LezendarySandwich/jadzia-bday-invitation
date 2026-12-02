@@ -1,10 +1,11 @@
 "use client";
 
 import { useEffect, useState } from "react";
+import { restaurants, type Venue } from "../restaurantMenus";
 import { seatCount } from "../seating";
 import styles from "./admin.module.css";
 
-type Guest = { name: string; rsvp: "yes" | "no"; seat: number | null };
+type Guest = { name: string; rsvp: "yes" | "no"; seat: number | null; votes: Venue[] };
 type View = { status: "loading" | "anonymous" | "forbidden" | "error" } | { status: "ready"; guests: Guest[] };
 
 export default function GuestList() {
@@ -50,6 +51,9 @@ export default function GuestList() {
     <button className={styles.action} onClick={reload}>Try again</button>
   </>;
 
+  const attendingGuests = view.guests.filter(guest => guest.rsvp === "yes");
+  const reserved = new Set(attendingGuests.map(guest => guest.seat));
+  const openSeats = Array.from({ length: seatCount }, (_, i) => i + 1).filter(seat => !reserved.has(seat));
   return <>
     {(["yes", "no"] as const).map(reply => {
       const guests = view.guests.filter(guest => guest.rsvp === reply);
@@ -59,13 +63,26 @@ export default function GuestList() {
           <h2>{attending ? "Attending" : "Declined"} <span>{guests.length}{attending && ` of ${seatCount}`}</span></h2>
           {guests.length ? <ul>{guests.map((guest, index) => (
             <li key={index}>
-              <span>{guest.name || "Name unavailable"}</span>
+              <div>
+                <span>{guest.name || "Name unavailable"}</span>
+                {attending && <div className={styles.preference}>
+                  {guest.votes.length ? restaurants.filter(venue => guest.votes.includes(venue.id)).map(venue => venue.name).join(" · ") : "No vote"}
+                </div>}
+              </div>
               {attending && <small>{guest.seat === null ? "Seat pending" : `Seat ${guest.seat}`}</small>}
             </li>
           ))}</ul> : <p>{attending ? "No one has accepted yet." : "No declines yet."}</p>}
+          {attending && <p className={styles.available}>{openSeats.length ? `Open seats · ${openSeats.join(", ")}` : "All seats are reserved."}</p>}
         </section>
       );
     })}
+    <section className={styles.group}>
+      <h2>Restaurant votes</h2>
+      <ul>{restaurants.map(venue => {
+        const votes = attendingGuests.filter(guest => guest.votes.includes(venue.id)).length;
+        return <li key={venue.id}><span>{venue.name}</span><small>{votes} {votes === 1 ? "vote" : "votes"}</small></li>;
+      })}</ul>
+    </section>
     <button className={styles.action} onClick={reload}>Refresh guest list</button>
   </>;
 }

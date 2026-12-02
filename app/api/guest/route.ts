@@ -1,3 +1,4 @@
+import { preferencesCte } from "../../../db/preferences";
 import { seatCount } from "../../seating";
 import { env } from "cloudflare:workers";
 
@@ -114,10 +115,7 @@ async function hashToken(token: string) {
 // One query reads the private guest record and both public aggregates at the same instant.
 function selectSnapshot(hash: string) {
   return env.DB.prepare(`
-    WITH preferences AS (
-      SELECT token_hash, vote AS venue FROM guests WHERE vote IS NOT NULL AND rsvp = 'yes'
-      UNION SELECT token_hash, venue FROM restaurant_votes
-    )
+    ${preferencesCte}
     SELECT guest.rsvp, guest.name, (SELECT json_group_array(venue) FROM preferences WHERE token_hash = ?1) AS votes, guest.seat, guest.signature, totals.cinnamon, totals.cote,
       (SELECT json_group_array(seat) FROM (
         SELECT seat FROM guests WHERE seat IS NOT NULL AND token_hash <> ?1 ORDER BY seat
