@@ -1,7 +1,8 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useRef, useState } from "react";
 import Studio from "./studio/Studio";
+import { openingDurationMs, waxRelease, flapLift } from "./studio/envelope/timing";
 import FlipLetter from "./stationery/FlipLetter";
 import MenuComparison from "./MenuComparison";
 import Books from "./Books";
@@ -76,6 +77,7 @@ export default function Invitation() {
   const title = useRef<HTMLHeadingElement>(null);
   const initialGuest = useRef(false);
   const paperTimer = useRef(0);
+  const waxTimer = useRef(0);
   const firstFree = seats.find((n) => !v.occupiedSeats.includes(n)) ?? null;
   const disabled = guest.busy || !guest.ready;
   const candidate = draftSeat ?? v.seat;
@@ -93,12 +95,18 @@ export default function Invitation() {
   useEffect(
     () => () => {
       clearTimeout(paperTimer.current);
+      clearTimeout(waxTimer.current);
       clearTimeout(revealTimer.current);
     },
     [],
   );
 
   function go(to: Panel) {
+    if (to !== "opening") {
+      clearTimeout(waxTimer.current);
+      clearTimeout(paperTimer.current);
+      clearTimeout(revealTimer.current);
+    }
     guest.clearError();
     setSeatError("");
     setPanel(to);
@@ -112,12 +120,17 @@ export default function Invitation() {
     if (opened.current) return;
     opened.current = true;
     if (entry.current && !entry.current.open) entry.current.open = true;
-    audio.play("wax");
-    paperTimer.current = window.setTimeout(() => audio.play("paper"), 90);
+    if (!sceneReady || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      audio.play("paper");
+      go("letter");
+      return;
+    }
+    waxTimer.current = window.setTimeout(() => audio.play("wax"), openingDurationMs * waxRelease);
+    paperTimer.current = window.setTimeout(() => audio.play("paper"), openingDurationMs * flapLift);
     go("opening");
     revealTimer.current = window.setTimeout(
       () => setPanel((current) => (current === "opening" ? "letter" : current)),
-      matchMedia("(prefers-reduced-motion: reduce)").matches ? 0 : 600,
+      openingDurationMs,
     );
   }
   function turn(over: boolean) {
@@ -182,6 +195,7 @@ export default function Invitation() {
   return (
     <div
       className={"supper-app act-" + panel}
+      style={{ "--seal-opening-duration": openingDurationMs + "ms" } as CSSProperties}
       data-renderer={
         sceneReady === null ? "loading" : sceneReady ? "webgl" : "fallback"
       }

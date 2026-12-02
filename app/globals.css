@@ -547,6 +547,16 @@ footer span {
 .unfolded {
   opacity: 1;
 }
+/* Let the wax clear the centre before the unfolded sheet settles over it. */
+@media (prefers-reduced-motion: no-preference) {
+  .act-opening[data-renderer="webgl"] .unfolded {
+    animation: unfold-into-place var(--seal-opening-duration) both;
+  }
+  @keyframes unfold-into-place {
+    0%, 36% { opacity: 0; transform: translateY(12px); }
+    62%, 100% { opacity: 1; transform: none; }
+  }
+}
 footer {
   position: relative;
   padding-bottom: clamp(10px, 1.8vh, 20px);

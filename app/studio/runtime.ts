@@ -2,6 +2,7 @@ import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { StudioProps } from './Studio';
 import { buildEnvelope } from './buildEnvelope';
+import { openingDurationMs } from './envelope/timing';
 import type { buildTable } from './buildTable';
 import { lightStudio } from './effects/lighting';
 import { makeEmbers } from './effects/embers';
@@ -10,7 +11,6 @@ import { studioPost } from './effects/post';
 
 export type StudioRuntime={update:(next:StudioProps)=>void;dispose:()=>void};
 const clamp=T.MathUtils.clamp;
-const DOLLY_SECONDS=.60;
 
 export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:StudioProps,
   onReady:(ready:boolean)=>void,onRestored:()=>void):StudioRuntime {
@@ -240,11 +240,10 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     if(document.hidden){last=0;lastStats=now;frameCount=0;return;}
     if(pendingResize){pendingResize=false;resizeTargets();}
     const htmlVisible=!!document.querySelector('details.invitation-entry[open] [data-letter-stock]');
-    const openingPaper=props.stage==='opening'&&htmlVisible;
-    const stockMoved=letter.update({width:screenW,height:screenH,rect:host.getBoundingClientRect(),stage:openingPaper?'letter':props.stage,
+    const stockMoved=letter.update({width:screenW,height:screenH,rect:host.getBoundingClientRect(),stage:props.stage,
       tiltX:cursor.x,tiltY:cursor.y,time,reduced:motion.matches});
     if(stockMoved)needsDraw=true;
-    if((motion.matches||drawOnInput)&&hasFrame&&!needsDraw&&!fly)return;
+    if((motion.matches||drawOnInput)&&hasFrame&&!needsDraw&&!fly&&props.stage!=='opening')return;
     const dt=last?clamp((now-last)/1000,.001,.25):1/60;last=now;
     if(!motion.matches)time+=dt;
     if(!lastStats){lastStats=now;lastAdapt=now;}
@@ -257,10 +256,9 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
       controls.target.copy(look);camera.lookAt(look);
     }else if(props.stage==='table'){controls.update(dt);look.copy(controls.target);}
     camera.fov=fov;camera.setViewOffset(screenW,screenH,0,shift*screenH,screenW,screenH);camera.updateMatrixWorld();
-    const progress=props.stage==='opening'?motion.matches?1:clamp((now-openingStart)/(DOLLY_SECONDS*1000),0,1):0;
-    // The readable HTML card is already in front. Keep the physical
-    // pocket, hinge and splitting wax visible behind its edges as they depart.
-    const hero=(props.stage==='sealed'&&!htmlVisible)||(props.stage==='opening'&&progress<.77);
+    const progress=props.stage==='opening'?motion.matches?1:clamp((now-openingStart)/openingDurationMs,0,1):0;
+    // The moving pocket stays visible around the sheet as the HTML fades in.
+    const hero=(props.stage==='sealed'&&!htmlVisible)||(props.stage==='opening'&&progress<1);
     const tabletop=props.stage==='table'||props.stage==='reply';
     envelope.group.visible=hero;if(table)table.group.visible=tabletop;
     if(hero)envelope.update({time,dt,open:progress,htmlVisible,

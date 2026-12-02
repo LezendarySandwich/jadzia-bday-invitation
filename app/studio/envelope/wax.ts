@@ -1,3 +1,4 @@
+import { waxRelease } from "./timing";
 import * as T from "three";
 
 const radius = .445, sectors = 11;
@@ -115,9 +116,12 @@ export function waxSeal() {
     parts[i].mesh.add(new T.Mesh(g,ink));
   });
   function update(progress: number) {
-    const broken = progress > .012;intact.visible = !broken;shards.visible = broken;
+    // Compress the intact stamp slightly before the lacquer gives way.
+    const press = T.MathUtils.smoothstep(progress, 0, waxRelease);
+    intact.scale.set(1 + .035 * press, 1 + .035 * press, 1 - .15 * press);
+    const broken = progress >= waxRelease;intact.visible = !broken;shards.visible = broken;
     if (!broken) return;
-    const t = Math.max(0, progress - .012) * 1.1;
+    const t = (progress - waxRelease) / (1 - waxRelease) * 1.28;
     for (const {mesh,center,velocity,spin} of parts) {
       mesh.position.copy(center).addScaledVector(velocity, t);
       mesh.position.y -= 4.8 * t * t;
