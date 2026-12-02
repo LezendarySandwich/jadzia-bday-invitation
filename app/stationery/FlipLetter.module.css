@@ -47,22 +47,12 @@
 }
 .front {
   min-height: var(--desk-height, 0px);
-  display: flex;
-  flex-direction: column;
-  justify-content: center;
-  color: #422824;
+  color: #422e29;
+  border: 0;
   background:
-    radial-gradient(
-      ellipse at var(--glint-x) var(--glint-y),
-      #fff9e850,
-      transparent 60%
-    ),
-    linear-gradient(122deg, #f7efdc, #f3e8d4 55%, #e6d7bd);
-  box-shadow:
-    0 1px 0 #d8c6a8,
-    0 2px 0 #af9674,
-    0 4px 0 #715744,
-    0 19px 45px #0b0308a8;
+    linear-gradient(103deg, #eee2cb 0%, #faf1df 15%, #f6ecd9 74%, #eee2ce);
+  box-shadow: 0 1px 0 #cbb899, 0 11px 20px -12px #13060caa,
+    0 30px 50px -20px #0c0309a8;
 }
 .face::before {
   content: "";
@@ -74,7 +64,7 @@
   background-size: 145px 145px;
   opacity: 0.12;
 }
-.face::after {
+.reverse::after {
   content: "";
   position: absolute;
   inset: 8px;
@@ -96,29 +86,14 @@
 .face > * {
   position: relative;
 }
-.front [data-foil-title] {
-  position: relative;
-  color: #865a32;
-  text-shadow: 0 0.45px 0 #f8d69c;
-}
-.front [data-foil-word]::after {
-  content: attr(data-foil-word) / "";
+.front::after {
+  content: "";
   position: absolute;
   inset: 0;
-  padding: inherit;
   pointer-events: none;
-  font: inherit;
-  letter-spacing: inherit;
-  color: transparent;
-  background: linear-gradient(
-    var(--glint-angle),
-    transparent calc(var(--glint-stop) - 19%),
-    #dab67c8c var(--glint-stop),
-    transparent calc(var(--glint-stop) + 18%)
-  );
-  background-clip: text;
-  -webkit-background-clip: text;
-  text-shadow: none;
+  background: linear-gradient(179.7deg,
+    transparent 32.2%, #8f755616 33.1%, #fffaf377 33.35%, transparent 34.3%,
+    transparent 65.9%, #ac8c6223 66.65%, #ffffef80 66.85%, transparent 67.6%);
 }
 .reverse {
   position: absolute;
@@ -365,7 +340,7 @@
     margin-top: 10px;
     gap: 3px 12px;
   }
-  .face::after {
+  .reverse::after {
     inset: 5px;
   }
 }
@@ -392,19 +367,6 @@
   pointer-events: none;
 }
 /* Translucent cotton retains a readable printed face even if the GPU surface is cleared. */
-.book[data-stock-active="true"] .front {
-  background:
-    radial-gradient(
-      ellipse at var(--glint-x) var(--glint-y),
-      #fff9e830,
-      transparent 72%
-    ),
-    linear-gradient(122deg, #f7efdfef, #f2e7d2e6 58%, #e9dbbfe0);
-  box-shadow:
-    0 2px 2px #60412735,
-    0 18px 42px #10030a73;
-  border-color: #ac8d653d;
-}
 .book[data-stock-active="true"] .reverse {
   background:
     radial-gradient(

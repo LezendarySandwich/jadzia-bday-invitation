@@ -14,6 +14,7 @@ export interface StudioProps {
   signature:number[][][];
   busy:boolean;
   onSeal:()=>void;
+  onOpened:()=>void;
   onSeat:(n:number)=>void;
   onReady:(ready:boolean)=>void;
 }

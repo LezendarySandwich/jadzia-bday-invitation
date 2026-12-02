@@ -1,8 +1,9 @@
 "use client";
 
-import { type CSSProperties, useEffect, useRef, useState } from "react";
+import { type CSSProperties, useEffect, useLayoutEffect, useRef, useState } from "react";
 import Studio from "./studio/Studio";
 import { openingDurationMs, waxRelease, flapLift } from "./studio/envelope/timing";
+import { extractFromCover } from "./stationery/extractSheet";
 import FlipLetter from "./stationery/FlipLetter";
 import MenuComparison from "./MenuComparison";
 import Books from "./Books";
@@ -38,24 +39,6 @@ function SoundGlyph({ on }: { on: boolean }) {
     </svg>
   );
 }
-function Ornament() {
-  return (
-    <svg
-      className="ornament"
-      aria-hidden="true"
-      viewBox="0 0 116 16"
-      fill="none"
-      stroke="currentColor"
-    >
-      <path
-        d="M1 8h37c8 0 9-5 16-5 5 0 11 4 9 8-2 5-12 2-12-3s8-8 15-4c6 4 10 4 13 4h36"
-        strokeWidth=".85"
-      />
-      <path d="M44 11c7 0 14-9 19-8m-8 11c5 0 10-7 16-8" strokeWidth=".65" />
-    </svg>
-  );
-}
-
 export default function Invitation() {
   const [panel, setPanel] = useState<Panel>("sealed");
   const guest = useGuest(panel === "table"),
@@ -66,7 +49,16 @@ export default function Invitation() {
   const tableOrigin = useRef<"reply" | "letter" | "sign">("letter");
   const opened = useRef(false);
   const entry = useRef<HTMLDetailsElement>(null);
-  const revealTimer = useRef(0);
+  const sheet = useRef<HTMLDivElement>(null);
+  const cover = useRef<HTMLImageElement>(null);
+  const [openingFromCover, setOpeningFromCover] = useState(false);
+  useLayoutEffect(() => {
+    if (panel !== "opening" || !openingFromCover || !sheet.current || !cover.current) return;
+    const animation = extractFromCover(sheet.current, cover.current);
+    if (animation) animation.finished.then(finishOpening, () => {});
+    else finishOpening();
+    return () => animation?.cancel();
+  }, [panel, openingFromCover]);
   const [draftSeat, setDraftSeat] = useState<number | null>(null);
   const [name, setName] = useState(""),
     [signature, setSignature] = useState<Ink>([]);
@@ -96,7 +88,6 @@ export default function Invitation() {
     () => () => {
       clearTimeout(paperTimer.current);
       clearTimeout(waxTimer.current);
-      clearTimeout(revealTimer.current);
     },
     [],
   );
@@ -105,7 +96,6 @@ export default function Invitation() {
     if (to !== "opening") {
       clearTimeout(waxTimer.current);
       clearTimeout(paperTimer.current);
-      clearTimeout(revealTimer.current);
     }
     guest.clearError();
     setSeatError("");
@@ -120,18 +110,18 @@ export default function Invitation() {
     if (opened.current) return;
     opened.current = true;
     if (entry.current && !entry.current.open) entry.current.open = true;
-    if (!sceneReady || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+    if (!Element.prototype.animate || matchMedia("(prefers-reduced-motion: reduce)").matches) {
       audio.play("paper");
       go("letter");
       return;
     }
+    setOpeningFromCover(sceneReady !== true);
     waxTimer.current = window.setTimeout(() => audio.play("wax"), openingDurationMs * waxRelease);
     paperTimer.current = window.setTimeout(() => audio.play("paper"), openingDurationMs * flapLift);
     go("opening");
-    revealTimer.current = window.setTimeout(
-      () => setPanel((current) => (current === "opening" ? "letter" : current)),
-      openingDurationMs,
-    );
+  }
+  function finishOpening() {
+    setPanel(current => current === "opening" ? "letter" : current);
   }
   function turn(over: boolean) {
     audio.play("paper");
@@ -202,7 +192,7 @@ export default function Invitation() {
     >
       <div className="studio-world">
         <Studio
-          stage={panel}
+          stage={panel === "opening" && openingFromCover ? "letter" : panel}
           wideView={wideView}
           seat={panel === "table" ? selected : v.seat}
           confirmedSeat={v.seat}
@@ -211,17 +201,21 @@ export default function Invitation() {
           signature={signature}
           onSeal={breakSeal}
           onSeat={previewSeat}
-          onReady={setSceneReady}
+          onOpened={finishOpening}
+          onReady={ready => {
+            setSceneReady(ready);
+            if (!ready && !openingFromCover) finishOpening();
+          }}
           busy={disabled}
         />
       </div>
-      {panel === "sealed" && sceneReady !== true && (
-        <picture className="first-paint" aria-hidden="true">
+      {((panel === "sealed" && sceneReady !== true) || (panel === "opening" && openingFromCover)) && (
+        <picture className="first-paint" data-releasing={panel === "opening"} aria-hidden="true">
           <source
             media="(max-width:700px)"
             srcSet="/cover/first-look-mobile.webp"
           />
-          <img src="/cover/first-look.webp" alt="" fetchPriority="high" />
+          <img ref={cover} src="/cover/first-look.webp" alt="" fetchPriority="high" />
         </picture>
       )}
       <header className="mast">
@@ -262,47 +256,39 @@ export default function Invitation() {
                 if (e.currentTarget.open && panel === "sealed") breakSeal();
               }}
             >
-              <summary className="entry-summary" role="button" aria-label="Open invitation">
+              <summary className="entry-summary" role="button" aria-label="Open invitation"
+                onClick={event => { event.preventDefault(); breakSeal(); }}>
                 <span className="seal-prompt">
                   <span className="night-kicker">From Sanskar Mani</span>
                   <span className="break-seal">Open invitation</span>
                 </span>
               </summary>
               <div className="unfolded">
-                <FlipLetter
-                  signing={panel === "sign"}
-                  name={name}
-                  signature={signature}
-                  onChange={(n, ink) => {
-                    setName(n);
-                    setSignature(ink);
-                  }}
-                  onBack={() => turn(false)}
-                  onTable={openTable}
-                >
-                  <article className="letter">
-                    <p className="paper-kicker">An invitation to dinner</p>
-                    <h1 ref={title} tabIndex={-1}>
-                      <em className="foil-title" data-foil-title>
-                        Jadzia’s
-                      </em>
-                      <span>26th birthday dinner</span>
-                    </h1>
-                    <Ornament />
-                    <div className="date">
-                      <time dateTime="2026-12-12">
-                        Saturday 12 December 2026
-                      </time>
-                      <p>
-                        Around 8 pm <b>·</b> East London
-                      </p>
-                    </div>
-                    <p className="note">
-                      Come dress up, share a meal and celebrate Jadzia with us.
-                      There’ll be ten around the table, and I’d love you to be
-                      one of them.
-                    </p>
-                    <p className="signature">Love, Sanskar</p>
+                <div ref={sheet} className="letter-travel">
+                  <FlipLetter
+                    signing={panel === "sign"}
+                    name={name}
+                    signature={signature}
+                    onChange={(n, ink) => {
+                      setName(n);
+                      setSignature(ink);
+                    }}
+                    onBack={() => turn(false)}
+                    onTable={openTable}
+                  >
+                    <article className="letter" aria-label="A letter from Sanskar">
+                      <header className="letterhead">
+                        <span>Sanskar Mani</span><span>East London</span>
+                      </header>
+                      <h1 ref={title} tabIndex={-1} className="salutation">Dear friend,</h1>
+                      <p>I’d love you to join me for <em>Jadzia’s 26th birthday dinner</em> on <time dateTime="2026-12-12T20:00:00Z">Saturday 12 December 2026</time>, around 8 pm in East London.</p>
+                      <p>Come dress up, share a meal and celebrate Jadzia with us. There’ll be ten around the table, and I’d love you to be one of them.</p>
+                      <p className="letter-signoff">Love, <span>Sanskar</span></p>
+                    </article>
+                  </FlipLetter>
+                </div>
+                {panel !== "sign" && (
+                  <section className="letter-response" aria-label="Reply to Sanskar">
                     <div className="actions">
                       <button
                         className="primary"
@@ -343,8 +329,8 @@ export default function Invitation() {
                       </button>
                     )}
                     {feedback}
-                  </article>
-                </FlipLetter>
+                  </section>
+                )}
               </div>
             </details>
           )}

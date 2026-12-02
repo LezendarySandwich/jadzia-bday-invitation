@@ -165,7 +165,7 @@ footer {
   object-fit: contain;
   display: block;
 }
-.supper-app:has(.invitation-entry[open]) .first-paint,
+.supper-app:has(.invitation-entry[open]) .first-paint:not([data-releasing=true]),
 .supper-app:has(.invitation-entry[open]) [data-studio][data-stage="sealed"] {
   visibility: hidden;
 }
@@ -227,30 +227,6 @@ footer {
     0 22px 42px -9px #0e0309ad,
     0 50px 100px -35px #100308bf;
 }
-.letter {
-  text-align: center;
-  padding: clamp(26px, 4.3vh, 51px) clamp(22px, 5.9vw, 60px)
-    clamp(24px, 3.8vh, 42px);
-}
-.letter h1 {
-  margin: 10px 0 0;
-  font-weight: 500;
-}
-.foil-title {
-  display: block;
-  width: fit-content;
-  margin: auto;
-  padding: 0 0.08em 0.035em 0;
-  font: italic 500 clamp(4.8rem, 12vh, 7rem) / 0.89 var(--serif);
-  letter-spacing: -0.07em;
-  color: #672c32;
-}
-.letter h1 > span {
-  display: block;
-  margin-top: 5px;
-  font: 500 clamp(1.85rem, 4.5vh, 2.5rem) / 1.05 var(--serif);
-  letter-spacing: -0.035em;
-}
 .paper-kicker,
 .night-kicker {
   font: 600 0.75rem/1.4 var(--sans);
@@ -258,35 +234,6 @@ footer {
   text-transform: uppercase;
   margin: 0;
   color: #785943;
-}
-.ornament {
-  display: block;
-  width: 84px;
-  height: 15px;
-  margin: clamp(10px, 1.9vh, 22px) auto;
-  color: #986b40;
-}
-.date time {
-  display: block;
-  font: 600 1.08rem/1.35 var(--serif);
-  letter-spacing: 0.008em;
-  color: #382a26;
-}
-.date p {
-  margin: 3px 0 0;
-  font-size: 0.91rem;
-  color: #695247;
-}
-.date b {
-  font-weight: 400;
-  padding: 0 0.22em;
-}
-.note {
-  font: 500 clamp(1.08rem, 2.55vh, 1.27rem) / 1.36 var(--serif);
-  max-width: 345px;
-  margin: clamp(11px, 2.1vh, 23px) auto 0;
-  color: #493731;
-  text-wrap: pretty;
 }
 .signature {
   font: 400 clamp(1.95rem, 4.3vh, 2.5rem) / 1.05 var(--script);
@@ -547,16 +494,6 @@ footer span {
 .unfolded {
   opacity: 1;
 }
-/* Let the wax clear the centre before the unfolded sheet settles over it. */
-@media (prefers-reduced-motion: no-preference) {
-  .act-opening[data-renderer="webgl"] .unfolded {
-    animation: unfold-into-place var(--seal-opening-duration) both;
-  }
-  @keyframes unfold-into-place {
-    0%, 36% { opacity: 0; transform: translateY(12px); }
-    62%, 100% { opacity: 1; transform: none; }
-  }
-}
 footer {
   position: relative;
   padding-bottom: clamp(10px, 1.8vh, 20px);
@@ -568,15 +505,6 @@ footer span {
 @media (max-width: 600px) {
   .stage {
     padding: 12px 12px;
-  }
-  .letter {
-    padding: 28px 18px 24px;
-  }
-  .foil-title {
-    font-size: clamp(4.65rem, 17vw, 5.6rem);
-  }
-  .letter h1 > span {
-    font-size: 2.08rem;
   }
   .paper-links {
     gap: 2px 8px;
@@ -602,10 +530,6 @@ footer span {
     padding: 8px 13px;
     min-height: 37px;
   }
-  .note {
-    font-size: 1.13rem;
-    max-width: 310px;
-  }
   .seal-prompt {
     bottom: max(13svh, 76px);
   }
@@ -622,9 +546,6 @@ footer span {
   }
   .paper-links i {
     display: none;
-  }
-  .letter {
-    padding-inline: 16px;
   }
   .paper-links button {
     font-size: 0.8rem;
@@ -696,14 +617,6 @@ footer span {
   white-space: nowrap;
 }
 
-.date time {
-  font: 600 1.02rem/1.5 var(--sans);
-}
-.note {
-  font: 400 1.015rem/1.55 var(--sans);
-  max-width: 350px;
-  color: #382b28;
-}
 .act-table footer {
   padding-top: 4px;
 }
@@ -735,10 +648,6 @@ footer span {
   }
   .table-tray .confirm {
     min-height: 39px;
-  }
-  .note {
-    font-size: 1rem;
-    line-height: 1.42;
   }
   .seal-prompt {
     bottom: clamp(67px, 11svh, 95px);
@@ -778,4 +687,83 @@ footer span {
 }
 @media (max-width: 600px) {
   .entry-summary { bottom: clamp(67px, 11svh, 95px); }
+}
+
+/* A sheet of personal correspondence, with its reply slip on the table below. */
+.letter-travel { transform-origin: top center; }
+.letter {
+  aspect-ratio: .92;
+  padding: clamp(25px, 4.3vh, 42px) clamp(27px, 7vw, 55px) clamp(25px, 4.5vh, 45px);
+  color: #3f302b;
+  text-align: left;
+  font: 500 clamp(1.26rem, 2.6vh, 1.45rem) / 1.38 var(--serif);
+}
+.letterhead {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 1rem;
+  padding-bottom: 12px;
+  border-bottom: 1px solid #ac8a613b;
+}
+.letterhead span:first-child {
+  font: 600 .76rem/1.4 var(--sans);
+  text-transform: uppercase;
+  letter-spacing: .17em;
+  color: #77563f;
+}
+.letterhead span:last-child { font: italic 500 1rem/1.3 var(--serif); color: #745d4c; }
+.letter .salutation {
+  margin: clamp(23px, 3.9vh, 40px) 0 11px;
+  font: 400 clamp(2.1rem, 5.6vh, 3rem)/1.1 var(--script);
+  color: #66393a;
+}
+.letter > p { margin: 0 0 .77em; text-wrap: pretty; }
+.letter em { font-weight: 600; color: #662d36; }
+.letter .letter-signoff {
+  margin: 1.08em 0 0;
+  font-style: italic;
+}
+.letter-signoff span {
+  display: block;
+  width: max-content;
+  margin: 1px 0 0 3px;
+  font: 400 clamp(2.45rem, 5.7vh, 3.25rem)/1.04 var(--script);
+  color: #633338;
+  transform: rotate(-4deg);
+}
+.letter-response {
+  margin: 19px auto 0;
+  color: #f2dec4;
+  text-align: center;
+}
+.letter-response .primary { background: #f2e3c9; color: #4d222b; border-color: #e2cdaa; }
+.letter-response .secondary { color: #f4e1cb; border-color: #a2826b; background: #26151ad9; }
+.letter-response .paper-links button, .letter-response .return-reply,
+.letter-response .feedback, .letter-response .feedback button { color: #e9ccae; }
+.letter-response .paper-links { margin-top: 3px; }
+.letter-response .return-reply { min-height: 36px; }
+@media (prefers-reduced-motion: no-preference) {
+  .act-sealed[data-renderer="webgl"] .invitation-entry[open] .unfolded { visibility: hidden; }
+  .act-opening .letter-travel { clip-path: inset(0 0 100%); }
+  .first-paint[data-releasing=true] {
+    animation: lower-envelope var(--seal-opening-duration) both;
+    mask-image: radial-gradient(ellipse at center, black 41%, transparent 76%);
+  }
+  @keyframes lower-envelope {
+    0%, 38% { transform: translateY(0); opacity: 1; }
+    76% { opacity: 1; }
+    94%, 100% { transform: translateY(46vh); opacity: 0; }
+  }
+  .act-opening .letter-response { animation: reply-after-letter var(--seal-opening-duration) both; }
+  @keyframes reply-after-letter {
+    0%, 85% { opacity: 0; visibility: hidden; }
+    86% { opacity: 0; visibility: visible; }
+    100% { opacity: 1; visibility: visible; }
+  }
+}
+@media (max-width: 420px) {
+  .letter { font-size: 1.24rem; line-height: 1.37; }
+  .letter .salutation { margin-top: 22px; }
+  .letter-response { margin-top: 15px; }
 }

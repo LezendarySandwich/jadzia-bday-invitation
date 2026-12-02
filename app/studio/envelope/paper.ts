@@ -17,10 +17,6 @@ function panel(shape: T.Shape, mat: T.Material, z: number, thickness: number, be
   mesh.position.z = z;
   return mesh;
 }
-function line(points: T.Vector2[], z: number, width: number, mat: T.Material) {
-  const path = new T.CatmullRomCurve3(points.map(p=>new T.Vector3(p.x,p.y,z)));
-  return new T.Mesh(new T.TubeGeometry(path,Math.max(24,points.length*2),width,5,false),mat);
-}
 function printLine(text: string, width: number, face = '500 76px "DM Sans", Arial, sans-serif', tracking = 8, color = "#634f44") {
   const canvas = document.createElement("canvas"), ctx = canvas.getContext("2d")!;
   ctx.font=face;
@@ -61,16 +57,15 @@ function fleuron(material:T.Material) {
 }
 
 export function foldedPaper() {
-  const back = new T.Group(), flap = new T.Group(), insert = new T.Group();
-  back.name="Cotton envelope and scored side folds";flap.name="Hinged gummed flap";insert.name="Invitation folio";
+  const back = new T.Group(), flap = new T.Group();
+  back.name="Cotton envelope and scored side folds";flap.name="Hinged gummed flap";
   const grain = cottonStock();
   const sheet = (color: number) => new T.MeshStandardMaterial({
     color, map:grain, bumpMap:grain, bumpScale:.021, roughnessMap:grain, roughness:.88, metalness:0,
   });
   const backing = sheet(0xc8b29b), left = sheet(0xddd0ba), right = sheet(0xe8d9c4);
-  const base = sheet(0xfff4e3), face = sheet(0xfff7e9), card = sheet(0xfaf1e2);
+  const base = sheet(0xfff4e3), face = sheet(0xfff7e9);
   base.vertexColors=true;face.vertexColors=true;
-  const gold = new T.MeshStandardMaterial({color:0xa28559,metalness:.78,roughness:.38,bumpMap:grain,bumpScale:.003});
   const textMat = new T.MeshStandardMaterial({color:0x4c3431,roughness:.65,metalness:.07});
   const fullW=4.6, fullH=2.88, x=fullW/2, y=fullH/2;
   const body = panel(rectangle(fullW,fullH,.033),backing,-.11,.033,.012);back.add(body);
@@ -88,18 +83,5 @@ export function foldedPaper() {
   back.add(address);
   const sender=printLine("FROM SANSKAR MANI",1.29,'600 70px "DM Sans", Arial, sans-serif',12);
   sender.position.set(.01,-1.20,.122);back.add(sender);
-  insert.add(panel(rectangle(4.25,2.57,.028),card,0,.024));
-  insert.add(line(rectangle(4.01,2.33,.025).getPoints(14),.034,.005,gold));
-  insert.add(line(rectangle(3.94,2.26,.025).getPoints(14),.032,.0028,gold));
-  const message=new T.Group();message.name="Printed birthday invitation";
-  const heading = new T.Mesh(lettering("Jadzia’s",1.60,.005),new T.MeshStandardMaterial({color:0x702e3c,metalness:.30,roughness:.37}));
-  heading.position.set(0,.59,.037);
-  const birthday=printLine("26th Birthday Dinner",2.52,'500 83px Georgia, serif',.6,"#52323d");
-  birthday.position.set(0,.13,.040);
-  const date=printLine("Saturday 12 December 2026",2.52,'600 78px "DM Sans", Arial, sans-serif',.6);
-  date.position.set(0,-.33,.040);
-  const hour=printLine("Around 8 pm · East London",2.13,'500 78px "DM Sans", Arial, sans-serif',.2);
-  hour.position.set(0,-.62,.040);
-  message.add(heading,birthday,date,hour);insert.add(message);
-  return {back,flap,insert,message,foldShadow,waxShadow};
+  return {back,flap,foldShadow,waxShadow};
 }

@@ -141,10 +141,6 @@ export default function FlipLetter({
     return () => observer.disconnect();
   }, [visitedBack]);
 
-  useEffect(() => {
-    const word = book.current?.querySelector<HTMLElement>("[data-foil-title]");
-    if (word?.textContent) word.dataset.foilWord = word.textContent;
-  }, []);
   useEffect(() => () => cancelAnimationFrame(reflectFrame.current), []);
   function rest() {
     cancelAnimationFrame(reflectFrame.current);

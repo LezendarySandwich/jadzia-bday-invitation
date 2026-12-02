@@ -173,7 +173,7 @@ export function buildLetterStock() {
   }
   function update({ width, height, rect, stage }: Frame) {
     const wasVisible = group.visible;
-    if (stage !== "letter" && stage !== "sign") {
+    if (stage !== "sign") {
       if (wasVisible) deactivate();
       return wasVisible;
     }

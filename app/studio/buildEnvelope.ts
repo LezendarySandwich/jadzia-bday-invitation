@@ -11,10 +11,17 @@ export type EnvelopeFrame = {
   tiltX: number;
   tiltY: number;
   reduced: boolean;
-  htmlVisible?: boolean;
+
 };
 
 const smooth = (a: number, b: number, x: number) => T.MathUtils.smoothstep(x, a, b);
+
+// This is also sampled by the printed sheet when calculating its pocket mask.
+export function posePocket(pocket: T.Object3D, progress: number) {
+  const travel = smooth(.38,.94,progress);
+  pocket.position.set(-.30*travel,-3.7*travel,-1.35*travel);
+  pocket.rotation.z = -.135*travel;
+}
 
 /** Centred in XY, with the sealed face towards +Z. open is normalized opening time. */
 export function buildEnvelope() {
@@ -24,10 +31,10 @@ export function buildEnvelope() {
   seal.group.position.set(.008, -.114, .172);
   seal.group.rotation.z = -.12;
   pocket.add(paper.back,paper.flap);
-  stationery.add(pocket,paper.insert,seal.group);
+  stationery.add(pocket,seal.group);
   group.add(ribbon.group,stationery);
   let tx = 0, ty = 0;
-  function update({ time, dt, open, tiltX, tiltY, reduced, htmlVisible = false }: EnvelopeFrame) {
+  function update({ time, dt, open, tiltX, tiltY, reduced }: EnvelopeFrame) {
     const progress = T.MathUtils.clamp(open, 0, 1);
     const travel = smooth(.38,.94,progress);
     const ease = reduced ? 1 : 1 - Math.exp(-Math.max(.001,dt) * 6.7);
@@ -43,14 +50,7 @@ export function buildEnvelope() {
     paper.flap.rotation.x = -hinge * (Math.PI * .945) - Math.sin(hinge*Math.PI)*.10;
     paper.foldShadow.material.opacity=1-smooth(flapLift,.62,progress);
     paper.waxShadow.material.opacity=1-smooth(waxRelease,.33,progress);
-    pocket.position.set(-.30*travel,-3.7*travel,-1.35*travel);
-    pocket.rotation.z = -.135*travel;
-    const lift = smooth(.38,.64,progress), forward = smooth(.60,.88,progress);
-    paper.insert.position.set(.055*forward, -.02 + 1.36*lift - 1.16*forward, -.056 + 1.27*forward);
-    paper.insert.rotation.set(.09*Math.sin(lift*Math.PI)-.022*forward,.06*Math.sin(forward*Math.PI),-.035*Math.sin(forward*Math.PI));
-    // When HTML owns the print, the moving stock carries its border without a ghost title.
-    paper.message.visible = !htmlVisible;
-    paper.insert.visible = progress < (htmlVisible ? .72 : .90);
+    posePocket(pocket, progress);
     pocket.visible=progress<.94;
     seal.group.visible=progress<.97;
     ribbon.group.visible=progress<.94;
@@ -73,5 +73,5 @@ export function buildEnvelope() {
     for(const t of textures) t.dispose();
     group.clear();
   }
-  return { group, sealTargets:seal.targets, update, dispose };
+  return { group, pocket, sealTargets:seal.targets, update, dispose };
 }

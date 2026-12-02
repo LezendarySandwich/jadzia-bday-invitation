@@ -1,6 +1,7 @@
 import * as T from 'three';
 import { OrbitControls } from 'three/addons/controls/OrbitControls.js';
 import type { StudioProps } from './Studio';
+import { extractLetter } from './envelope/extractLetter';
 import { buildEnvelope } from './buildEnvelope';
 import { openingDurationMs } from './envelope/timing';
 import type { buildTable } from './buildTable';
@@ -71,6 +72,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
   // move. Once measured, keep the same native surfaces and draw on input.
   let drawOnInput=false;
   const sealUv=new T.Vector2(),committedSeal=new T.Vector2(),imageShift=new T.Vector2();
+  let extraction: Animation | null = null;
   let openingStart=0,pointerPresent=false,handAmount=0,lastTelemetry=-1,down:{id:number,x:number,y:number,moved:boolean}|null=null;
 
   function screenPoint(p:T.Vector3) {
@@ -84,6 +86,10 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     return table.group.localToWorld(out);
   }
   function cameraPlan(snap=false,alignSeat=focusSeat) {
+    if(props.stage==='opening'&&!snap){
+      fly=false;controls.enabled=false;needsDraw=true;
+      return;
+    }
     focusSeat=props.stage==='table'&&!!props.seat&&alignSeat;
     const phone=screenW<730&&screenW/screenH<1,aspect=screenW/screenH,stage=props.stage;
     let span=0,dist=0;targetShift=0;
@@ -195,7 +201,15 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     }
     if(props.stage==='table'||props.stage==='reply')requestTable();
     if(prev.stage!==props.stage){
-      if(props.stage==='opening')openingStart=performance.now();
+      extraction?.cancel();
+      extraction=null;
+      if(props.stage==='opening'){
+        openingStart=performance.now();
+        const sheet=host.closest('.supper-app')?.querySelector<HTMLElement>('.letter-travel');
+        if(sheet)extraction=extractLetter(sheet,envelope.pocket,camera,host.getBoundingClientRect());
+        if(extraction)extraction.finished.then(()=>{if(!dead&&props.stage==='opening')props.onOpened();},()=>{});
+        else props.onOpened();
+      }
       hot(null);cameraPlan(false,props.stage==='table'&&!!props.seat);
     }
     if(props.stage==='table'&&props.seat&&props.seat!==prev.seat){
@@ -261,7 +275,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     const hero=(props.stage==='sealed'&&!htmlVisible)||(props.stage==='opening'&&progress<1);
     const tabletop=props.stage==='table'||props.stage==='reply';
     envelope.group.visible=hero;if(table)table.group.visible=tabletop;
-    if(hero)envelope.update({time,dt,open:progress,htmlVisible,
+    if(hero)envelope.update({time,dt,open:progress,
       tiltX:cursor.x,tiltY:cursor.y,reduced:motion.matches});
     if(tabletop&&table)table.update({time,dt,seat:props.seat,confirmedSeat:props.confirmedSeat,occupiedSeats:props.occupiedSeats,name:props.name,signature:props.signature,
       hover:hovering,reduced:motion.matches||drawOnInput});
@@ -317,7 +331,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
   void document.fonts?.ready.then(()=>{if(!dead){needsDraw=true;staticDirty=true;}});
   frameId=requestAnimationFrame(frame);
   return {update:setFrame,dispose(){
-    dead=true;cancelAnimationFrame(frameId);observer.disconnect();motion.removeEventListener('change',reduced);document.removeEventListener('visibilitychange',visible);
+    dead=true;extraction?.cancel();cancelAnimationFrame(frameId);observer.disconnect();motion.removeEventListener('change',reduced);document.removeEventListener('visibilitychange',visible);
     canvas.removeEventListener('pointermove',mouseMove);canvas.removeEventListener('pointerdown',begin,true);
     canvas.removeEventListener('pointerup',finish);canvas.removeEventListener('pointercancel',finish);canvas.removeEventListener('pointerleave',exit);
     canvas.removeEventListener('webglcontextlost',loss);canvas.removeEventListener('webglcontextrestored',restore);
