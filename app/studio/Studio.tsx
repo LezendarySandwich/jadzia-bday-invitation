@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from 'react';
 import type { StudioRuntime } from './runtime';
 
-export type StudioStage='sealed'|'opening'|'letter'|'sign'|'table'|'reply';
+export type StudioStage='sealed'|'opening'|'letter'|'table'|'reply';
 export interface StudioProps {
   stage:StudioStage;
   seat:number|null;

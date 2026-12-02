@@ -9,19 +9,19 @@ export type View = {
   signature: Ink;
   seat: number | null;
   occupiedSeats: number[];
-  vote: Venue | null;
+  votes: Venue[];
   counts: Record<Venue, number>;
 };
 export type Change =
-  | { rsvp: "yes" | "no"; name: string; signature: Ink; seat?: number }
-  | { vote: Venue };
+  | { rsvp: "yes" | "no"; name: string; seat?: number }
+  | { vote: Venue; selected: boolean };
 const empty: View = {
   rsvp: null,
   name: "",
   signature: [],
   seat: null,
   occupiedSeats: [],
-  vote: null,
+  votes: [],
   counts: { cinnamon: 0, cote: 0 },
 };
 const key = "jadzia-invitation-id";

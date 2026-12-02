@@ -1,5 +1,5 @@
 import { sql } from "drizzle-orm";
-import { check, integer, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
+import { check, integer, primaryKey, sqliteTable, text, uniqueIndex } from "drizzle-orm/sqlite-core";
 
 export const guests = sqliteTable("guests", {
   tokenHash: text("token_hash").primaryKey().notNull(),
@@ -16,4 +16,12 @@ export const guests = sqliteTable("guests", {
   check("rsvp_choices", sql`${guest.rsvp} IN ('yes', 'no')`),
   check("vote_choices", sql`${guest.vote} IN ('cinnamon', 'cote')`),
   check("attending_to_vote", sql`${guest.vote} IS NULL OR ${guest.rsvp} = 'yes'`),
+]);
+
+export const restaurantVotes = sqliteTable("restaurant_votes", {
+  tokenHash: text("token_hash").notNull().references(() => guests.tokenHash, { onDelete: "cascade" }),
+  venue: text("venue", { enum: ["cinnamon", "cote"] }).notNull(),
+}, (vote) => [
+  primaryKey({columns: [vote.tokenHash, vote.venue]}),
+  check("restaurant_vote_venue", sql`${vote.venue} IN ('cinnamon', 'cote')`),
 ]);

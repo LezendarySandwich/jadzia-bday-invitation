@@ -5,7 +5,7 @@ import styles from "./books.module.css";
 type Venue = "cinnamon" | "cote";
 
 type BooksProps = {
-  vote: Venue | null;
+  votes: Venue[];
   counts: Record<Venue, number>;
   onOpen: (venue: Venue) => void;
 };
@@ -35,13 +35,13 @@ function Shell() {
   );
 }
 
-export default function Books({ vote, counts, onOpen }: BooksProps) {
+export default function Books({ votes, counts, onOpen }: BooksProps) {
   return (
     <div className={styles.pair} role="group" aria-label="Restaurant menus">
       {books.map((book) => (
         <div className={styles.item} key={book.id}>
           <button type="button" className={styles.book + " " + styles[book.id]}
-            aria-label={"Open menu for " + book.name + (vote === book.id ? ", your current vote" : "")}
+            aria-label={"Open menu for " + book.name + (votes.includes(book.id) ? ", your current vote" : "")}
             onClick={() => onOpen(book.id)}>
             <span className={styles.face} aria-hidden="true">
               <span className={styles.border}>
@@ -51,7 +51,7 @@ export default function Books({ vote, counts, onOpen }: BooksProps) {
                 <span className={styles.action}>Open menu</span>
               </span>
             </span>
-            {vote === book.id && <span className={styles.ribbon} aria-hidden="true">
+            {votes.includes(book.id) && <span className={styles.ribbon} aria-hidden="true">
               <svg viewBox="0 0 16 16" fill="none" stroke="currentColor" strokeWidth="2.2" strokeLinecap="round" strokeLinejoin="round"><path d="m3.5 8 3 3 6-7"/></svg>
             </span>}
           </button>

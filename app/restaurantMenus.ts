@@ -20,7 +20,6 @@ type Restaurant = {
   photoAlt: string;
   branchUrl: string;
   menuUrl: string;
-  sweet: string;
   meals: Record<Diet, Meal[]>;
 };
 
@@ -34,7 +33,6 @@ export const restaurants: Restaurant[] = [
     photoAlt: "Set tables and turquoise-cushioned chairs beneath brass lanterns in Cinnamon Kitchen City’s dining room.",
     branchUrl: "https://www.cinnamon-kitchen.com/london-city/",
     menuUrl: "https://bunny-wp-pullzone-yivw8kagoj.b-cdn.net/wp-content/uploads/2026/10/CF-CK-City-ALC-20.08.26.pdf",
-    sweet: "Rasmalai tres leches cake with pistachio nougatine. The menu marks the date pancake as vegan and leaves the cake’s vegetarian status open.",
     meals: {
       vegetarian: [
         { label: "The kofta dinner", starter: "Pressed watermelon chaat", main: "Kale and quinoa kofta with lemon rice", lastCourse: "Vegan date pancake", foodPence: 3350 },
@@ -58,7 +56,6 @@ export const restaurants: Restaurant[] = [
     photoAlt: "Brass table lamps and mustard banquettes beneath framed artwork inside Côte St Katharine Docks.",
     branchUrl: "https://www.cote.co.uk/restaurant/st-katharine-docks",
     menuUrl: "https://www.cote.co.uk/restaurant/st-katharine-docks/menus?menucode=main-menu",
-    sweet: "Warm chocolate fondant with salted caramel sauce and vanilla ice cream. The fondant and lemon tart are both marked vegetarian.",
     meals: {
       vegetarian: [
         { label: "The fondant dinner", starter: "Twice-baked soufflé", main: "Provençal vegetable tarte Tatin", lastCourse: "Warm chocolate fondant", foodPence: 3795 },

@@ -15,6 +15,13 @@
       "when": 1796212017389,
       "tag": "0001_guest_seats_and_signatures",
       "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "6",
+      "when": 1796237379785,
+      "tag": "0002_restaurant_votes",
+      "breakpoints": true
     }
   ]
 }

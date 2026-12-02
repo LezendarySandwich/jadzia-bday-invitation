@@ -7,7 +7,6 @@ import { openingDurationMs } from './envelope/timing';
 import type { buildTable } from './buildTable';
 import { lightStudio } from './effects/lighting';
 import { makeEmbers } from './effects/embers';
-import { makeLetterOverlay } from './effects/letterOverlay';
 import { studioPost } from './effects/post';
 
 export type StudioRuntime={update:(next:StudioProps)=>void;dispose:()=>void};
@@ -52,7 +51,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
   }
   embers.group.traverse(o=>{if(o instanceof T.Points)o.layers.set(1);});
   camera.layers.enable(1);
-  const post=studioPost(renderer,world,camera,software),letter=makeLetterOverlay(renderer,world);
+  const post=studioPost(renderer,world,camera,software);
   const controls=new OrbitControls(camera,canvas);
   controls.enabled=false;controls.enableDamping=true;controls.dampingFactor=.10;controls.enablePan=false;
   controls.rotateSpeed=.67;controls.zoomSpeed=.63;controls.minPolarAngle=.22*Math.PI;controls.maxPolarAngle=.388*Math.PI;
@@ -133,7 +132,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
   function resizeTargets() {
     const dpr=Math.max(1,window.devicePixelRatio||1),limit=renderer.capabilities.maxTextureSize;
     ratio=Math.min(2,dpr,Math.max(1,Math.sqrt(6500000/(screenW*screenH))),limit/screenW,limit/screenH);
-    renderer.setPixelRatio(ratio);renderer.setSize(screenW,screenH,false);post.resize(screenW,screenH,ratio,fxScale);letter.resize(screenW,screenH,ratio);
+    renderer.setPixelRatio(ratio);renderer.setSize(screenW,screenH,false);post.resize(screenW,screenH,ratio,fxScale);
     host.dataset.ratio=ratio.toFixed(2);host.dataset.outputSize=canvas.width+'x'+canvas.height;
     host.dataset.beautySize=post.sizes.width+'x'+post.sizes.height;host.dataset.msaaSamples=String(post.sizes.samples);
     host.dataset.effectsSize=post.sizes.fxWidth+'x'+post.sizes.fxHeight;staticDirty=true;
@@ -254,9 +253,6 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     if(document.hidden){last=0;lastStats=now;frameCount=0;return;}
     if(pendingResize){pendingResize=false;resizeTargets();}
     const htmlVisible=!!document.querySelector('details.invitation-entry[open] [data-letter-stock]');
-    const stockMoved=letter.update({width:screenW,height:screenH,rect:host.getBoundingClientRect(),stage:props.stage,
-      tiltX:cursor.x,tiltY:cursor.y,time,reduced:motion.matches});
-    if(stockMoved)needsDraw=true;
     if((motion.matches||drawOnInput)&&hasFrame&&!needsDraw&&!fly&&props.stage!=='opening')return;
     const dt=last?clamp((now-last)/1000,.001,.25):1/60;last=now;
     if(!motion.matches)time+=dt;
@@ -297,7 +293,7 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
         envelope.sealTargets[0].getWorldPosition(point).project(camera);sealUv.set(point.x*.5,point.y*.5);
         if(redraw)committedSeal.copy(sealUv);else imageShift.copy(sealUv).sub(committedSeal);
       }
-      renderer.info.reset();post.render(time,dt,redraw,imageShift);letter.draw();
+      renderer.info.reset();post.render(time,dt,redraw,imageShift);
       if(redraw){lastGeometry=time;priorEye.copy(camera.position);priorLook.copy(look);priorCursor.copy(cursor);priorFov=fov;priorShift=shift;staticDirty=false;}
       updateTelemetry(now);needsDraw=false;frameCount++;
       if(!hasFrame&&(!tabletop||table)&&++painted>=2){hasFrame=true;onReady(true);}
@@ -315,9 +311,9 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
         }
         lastStats=now;frameCount=0;
       }
-    }catch{letter.deactivate();failed=true;canvas.style.visibility='hidden';label.hidden=true;onReady(false);}
+    }catch{failed=true;canvas.style.visibility='hidden';label.hidden=true;onReady(false);}
   }
-  function loss(e:Event){e.preventDefault();letter.deactivate();failed=true;cancelAnimationFrame(frameId);canvas.style.visibility='hidden';label.hidden=true;onReady(false);}
+  function loss(e:Event){e.preventDefault();failed=true;cancelAnimationFrame(frameId);canvas.style.visibility='hidden';label.hidden=true;onReady(false);}
   function restore(){if(!dead)onRestored();}
   function reduced(){cameraPlan(motion.matches);needsDraw=true;}
   function visible(){last=0;needsDraw=true;}
@@ -336,6 +332,6 @@ export function startStudio(host:HTMLDivElement,label:HTMLDivElement,initial:Stu
     canvas.removeEventListener('pointerup',finish);canvas.removeEventListener('pointercancel',finish);canvas.removeEventListener('pointerleave',exit);
     canvas.removeEventListener('webglcontextlost',loss);canvas.removeEventListener('webglcontextrestored',restore);
     controls.removeEventListener('start',orbitStart);controls.removeEventListener('end',orbitEnd);controls.removeEventListener('change',orbitChange);controls.dispose();
-    letter.dispose();envelope.dispose();table?.dispose();embers.dispose();environment();post.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();
+    envelope.dispose();table?.dispose();embers.dispose();environment();post.dispose();renderer.dispose();renderer.forceContextLoss();canvas.remove();
   }};
 }

@@ -4,12 +4,12 @@ export const dynamic = "force-dynamic";
 
 type Rsvp = "yes" | "no";
 type Vote = "cinnamon" | "cote";
-type Reply = { token: string; rsvp: Rsvp; name?: string; seat?: number; signature?: number[][][] };
-type Action = Reply | { token: string; vote: Vote };
+type Reply = { token: string; rsvp: Rsvp; name: string; seat?: number; signature?: number[][][] };
+type Action = Reply | { token: string; vote: Vote; selected: boolean };
 type Snapshot = {
   rsvp: Rsvp | null;
   name: string | null;
-  vote: Vote | null;
+  votes: string;
   seat: number | null;
   signature: string | null;
   occupied: string;
@@ -56,17 +56,16 @@ function parseAction(body: unknown): Action | null {
 
   const keys = Object.keys(data);
   if (data.vote === "cinnamon" || data.vote === "cote") {
-    if (keys.length !== 2) return null;
-    return { token: data.token, vote: data.vote };
+    if (keys.some(key => !["token", "vote", "selected"].includes(key))) return null;
+    if (data.selected !== undefined && typeof data.selected !== "boolean") return null;
+    return { token: data.token, vote: data.vote, selected: data.selected !== false };
   }
   if (data.rsvp !== "yes" && data.rsvp !== "no") return null;
   if (keys.some(key => !["token", "rsvp", "name", "seat", "signature"].includes(key))) return null;
-  const reply: Reply = { token: data.token, rsvp: data.rsvp };
-  if (data.name !== undefined) {
-    if (typeof data.name !== "string") return null;
-    reply.name = data.name.trim();
-    if (reply.name.length > 40 || /[\u0000-\u001f\u007f-\u009f]/u.test(reply.name)) return null;
-  }
+  if (typeof data.name !== "string") return null;
+  const name = data.name.trim();
+  if (!name || name.length > 40 || /[\u0000-\u001f\u007f-\u009f]/u.test(name)) return null;
+  const reply: Reply = { token: data.token, rsvp: data.rsvp, name };
   if (data.seat !== undefined) {
     if (typeof data.seat !== "number" || !Number.isInteger(data.seat) || data.seat < 1 || data.seat > 10) return null;
     reply.seat = data.seat;
@@ -79,7 +78,7 @@ function parseAction(body: unknown): Action | null {
 }
 
 async function readAction(request: Request): Promise<Action | Response> {
-  const tooLarge = () => json({ error: "This place card is too large. Please shorten the drawing." }, 413);
+  const tooLarge = () => json({ error: "This reply is too large." }, 413);
   if (Number(request.headers.get("Content-Length")) > maxRequestBytes) return tooLarge();
   const reader = request.body?.getReader();
   if (reader) {
@@ -102,7 +101,7 @@ async function readAction(request: Request): Promise<Action | Response> {
       reader.releaseLock();
     }
   }
-  return json({ error: "Check your reply, seat and place card. Names can have up to 40 characters." }, 400);
+  return json({ error: "Check your reply. An RSVP requires a name of up to 40 characters." }, 400);
 }
 
 async function hashToken(token: string) {
@@ -114,24 +113,30 @@ async function hashToken(token: string) {
 // One query reads the private guest record and both public aggregates at the same instant.
 function selectSnapshot(hash: string) {
   return env.DB.prepare(`
-    SELECT guest.rsvp, guest.name, guest.vote, guest.seat, guest.signature, totals.cinnamon, totals.cote,
+    WITH preferences AS (
+      SELECT token_hash, vote AS venue FROM guests WHERE vote IS NOT NULL AND rsvp = 'yes'
+      UNION SELECT token_hash, venue FROM restaurant_votes
+    )
+    SELECT guest.rsvp, guest.name, (SELECT json_group_array(venue) FROM preferences WHERE token_hash = ?1) AS votes, guest.seat, guest.signature, totals.cinnamon, totals.cote,
       (SELECT json_group_array(seat) FROM (
         SELECT seat FROM guests WHERE seat IS NOT NULL AND token_hash <> ?1 ORDER BY seat
       )) AS occupied
     FROM (
-      SELECT count(CASE WHEN vote = 'cinnamon' THEN 1 END) AS cinnamon,
-             count(CASE WHEN vote = 'cote' THEN 1 END) AS cote
-      FROM guests
+      SELECT count(CASE WHEN venue = 'cinnamon' THEN 1 END) AS cinnamon,
+             count(CASE WHEN venue = 'cote' THEN 1 END) AS cote
+      FROM preferences
     ) AS totals
     LEFT JOIN guests AS guest ON guest.token_hash = ?1
   `).bind(hash);
 }
 
 function guestView(row: Snapshot) {
+  const votes = JSON.parse(row.votes) as Vote[];
   return json({
     rsvp: row.rsvp,
     name: row.name ?? "",
-    vote: row.vote,
+    votes,
+    vote: votes.length === 1 ? votes[0] : null,
     counts: { cinnamon: row.cinnamon, cote: row.cote },
     seat: row.seat,
     signature: JSON.parse(row.signature ?? "[]"),
@@ -158,17 +163,17 @@ function saveReply(hash: string, reply: Reply) {
   // A collision skips the entire insert or update, including any name and drawing edits.
   return env.DB.prepare(`
     INSERT INTO guests (token_hash, name, rsvp, seat, signature)
-    SELECT ?1, coalesce(?2, ''), ?3, ?4, coalesce(?5, '[]')
+    SELECT ?1, ?2, ?3, ?4, coalesce(?5, '[]')
     WHERE ?4 IS NULL OR NOT EXISTS (
       SELECT 1 FROM guests WHERE seat = ?4 AND token_hash <> ?1
     )
     ON CONFLICT(token_hash) DO UPDATE SET
-      name = coalesce(?2, guests.name),
+      name = excluded.name,
       rsvp = excluded.rsvp,
       vote = CASE WHEN excluded.rsvp = 'yes' THEN guests.vote ELSE NULL END,
       seat = CASE WHEN excluded.rsvp = 'yes' THEN coalesce(excluded.seat, guests.seat) ELSE NULL END,
       signature = coalesce(?5, guests.signature)
-  `).bind(hash, reply.name ?? null, reply.rsvp, reply.rsvp === "yes" ? reply.seat ?? null : null,
+  `).bind(hash, reply.name, reply.rsvp, reply.rsvp === "yes" ? reply.seat ?? null : null,
     reply.signature === undefined ? null : JSON.stringify(reply.signature));
 }
 
@@ -184,11 +189,26 @@ export async function POST(request: Request) {
 
   try {
     const hash = await hashToken(action.token);
-    const change = "vote" in action
-      ? env.DB.prepare("UPDATE guests SET vote = ?2 WHERE token_hash = ?1 AND rsvp = 'yes'")
-          .bind(hash, action.vote)
-      : saveReply(hash, action);
-    const [, snapshot] = await env.DB.batch<Snapshot>([change, selectSnapshot(hash)]);
+    const changes = [];
+    if ("vote" in action) {
+      const statement = action.selected
+        ? env.DB.prepare(`INSERT INTO restaurant_votes (token_hash, venue)
+            SELECT token_hash, ?2 FROM guests WHERE token_hash = ?1 AND rsvp = 'yes'
+            ON CONFLICT (token_hash, venue) DO NOTHING`)
+        : env.DB.prepare("DELETE FROM restaurant_votes WHERE token_hash = ?1 AND venue = ?2");
+      changes.push(statement.bind(hash, action.vote));
+      // Existing guests may still have their original single preference in guests.vote.
+      if (!action.selected) {
+        changes.push(env.DB.prepare("UPDATE guests SET vote = NULL WHERE token_hash = ?1 AND vote = ?2").bind(hash, action.vote));
+      }
+    } else {
+      changes.push(saveReply(hash, action));
+      if (action.rsvp === "no") {
+        changes.push(env.DB.prepare("DELETE FROM restaurant_votes WHERE token_hash = ?1").bind(hash));
+      }
+    }
+    const results = await env.DB.batch<Snapshot>([...changes, selectSnapshot(hash)]);
+    const snapshot = results[results.length - 1];
     const row = snapshot.results[0];
     if (!row) return unavailable();
     if ("vote" in action && row.rsvp !== "yes") {

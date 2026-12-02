@@ -10,10 +10,10 @@ type ComparisonProps = {
   onOpen: (venue: Venue) => void;
   onClose: () => void;
   feedback: ReactNode;
-  vote: Venue | null;
+  votes: Venue[];
   counts: Record<Venue, number>;
   busy: boolean;
-  onVote: (venue: Venue) => void;
+  onVote: (venue: Venue, selected: boolean) => void;
 };
 
 const pounds = new Intl.NumberFormat("en-GB", { style: "currency", currency: "GBP" });
@@ -39,7 +39,7 @@ function MealSuggestion({ meal }: { meal: Meal }) {
   );
 }
 
-export default function MenuComparison({ venue, onOpen, onClose, vote, counts, busy, onVote, feedback }: ComparisonProps) {
+export default function MenuComparison({ venue, onOpen, onClose, votes, counts, busy, onVote, feedback }: ComparisonProps) {
   const [diet, setDiet] = useState<Diet>("vegetarian");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -51,7 +51,7 @@ export default function MenuComparison({ venue, onOpen, onClose, vote, counts, b
   }, [venue]);
   const restaurant = restaurants.find(item => item.id === venue);
   const meals = restaurant?.meals[diet] ?? [];
-  const selected = venue !== null && vote === venue;
+  const selected = venue !== null && votes.includes(venue);
   return <dialog ref={dialog} className={styles.dialog} aria-labelledby="menu-name"
     onCancel={event => { event.preventDefault(); onClose(); }}
     onClick={event => {if(event.target === event.currentTarget) {
@@ -74,20 +74,18 @@ export default function MenuComparison({ venue, onOpen, onClose, vote, counts, b
             <h2 id="menu-name">{restaurant.name}</h2>
             <a className={styles.address} href={"https://www.google.com/maps/search/?api=1&query=" + encodeURIComponent(restaurant.name+", "+restaurant.address)} target="_blank" rel="noreferrer">{restaurant.address}</a>
             <div className={styles.voteRow}>
-              <button type="button" aria-label={selected ? "Your vote is for "+restaurant.name : "Vote for "+restaurant.name} aria-pressed={selected}
-                disabled={busy} onClick={()=>onVote(restaurant.id)} className={selected?styles.voted:styles.vote}>
-                {selected ? "✓ Your choice" : "Vote for this table"}
+              <button type="button" aria-label={selected ? "Remove vote for "+restaurant.name : "Vote for "+restaurant.name} aria-pressed={selected}
+                disabled={busy} onClick={()=>onVote(restaurant.id, !selected)} className={selected?styles.voted:styles.vote}>
+                {selected ? "Remove vote" : "Vote for this table"}
               </button>
               <span className={styles.tally} aria-live="polite" aria-atomic="true">{counts[restaurant.id]} {counts[restaurant.id]===1?"vote":"votes"}</span>
             </div>
             {feedback}
-            <p className={styles.sweet}><strong>Birthday dessert</strong>{restaurant.sweet}</p>
             <div className={styles.links}><a href={restaurant.menuUrl} target="_blank" rel="noreferrer">À la carte menu</a><a href={restaurant.branchUrl} target="_blank" rel="noreferrer">Restaurant</a></div>
           </div>
         </div>
         <div className={styles.food}>
           <h3>À la carte</h3>
-          <p className={styles.budget}>Three courses, aiming for £50 per person.</p>
           <fieldset className={styles.filters}><legend>Show meal ideas</legend><div className={styles.segment}>
             {(["vegetarian","nonvegetarian"] as const).map(choice=><label key={choice} className={diet===choice?styles.active:undefined}>
               <input type="radio" name="meal-preference" value={choice} checked={diet===choice} onChange={()=>setDiet(choice)}/>
@@ -97,8 +95,6 @@ export default function MenuComparison({ venue, onOpen, onClose, vote, counts, b
           <details key={restaurant.id+diet} className={styles.details}><summary>More meal ideas <span aria-hidden="true" className={styles.plus}/></summary>
             {meals.slice(1).map(meal=><MealSuggestion key={meal.label} meal={meal}/>)}
           </details>
-          <p className={styles.pricing}>Includes estimated 12.5% discretionary service. Drinks are extra.</p>
-          <p className={styles.bottomNote}>Prices and availability can change. We’ll confirm the restaurant and time once we’ve chosen together.</p>
         </div>
       </div>
     </div>}
