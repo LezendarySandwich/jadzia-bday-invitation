@@ -61,6 +61,8 @@ export default function Invitation() {
   const [name, setName] = useState("");
   const nameField = useRef<HTMLInputElement>(null);
   const [openMenu, setOpenMenu] = useState<Venue | null>(null);
+  const [savedVote, setSavedVote] = useState<Extract<Change, { vote: Venue }> | null>(null);
+  const finishedVoting = v.votes.length > 0 || savedVote !== null;
   const [copyStatus, setCopyStatus] = useState(""),
     [manualLink, setManualLink] = useState("");
   const [seatError, setSeatError] = useState("");
@@ -123,7 +125,12 @@ export default function Invitation() {
   }
   async function save(change: Change) {
     const data = await guest.send(change);
-    if (!data || !("rsvp" in change)) return;
+    if (!data) return;
+    if ("vote" in change) {
+      setSavedVote(change);
+      return;
+    }
+    setSavedVote(null);
     if (data.rsvp === "yes") audio.play("glass");
     setDraftSeat(data.seat);
     setName(data.name);
@@ -401,18 +408,17 @@ export default function Invitation() {
               </p>
               <h1 ref={title} tabIndex={-1}>
                 {v.rsvp === "yes"
-                  ? "We’ve saved you a seat."
+                  ? (finishedVoting ? "You’re all done!" : "We’ve saved you a seat.")
                   : "We’ll miss you."}
               </h1>
               {v.rsvp === "yes" ? (
                 <>
                   <p className="reply-note">
-                    {v.name && (
-                      <>
-                        <em>{v.name}</em>,{" "}
-                      </>
+                    {finishedVoting ? (
+                      <>See you at dinner{v.name && <>, <em>{v.name}</em></>}! You can revisit either menu to change your votes.</>
+                    ) : (
+                      <>{v.name && <><em>{v.name}</em>, </>}{v.name ? "open" : "Open"} a menu to vote for either restaurant, both or neither.</>
                     )}
-                    {v.name ? "open" : "Open"} a menu to vote for either restaurant, both or neither.
                   </p>
                   <Books votes={v.votes} counts={v.counts} onOpen={setOpenMenu} />
                 </>
@@ -459,6 +465,7 @@ export default function Invitation() {
           venue={openMenu}
           onOpen={setOpenMenu}
           onClose={() => setOpenMenu(null)}
+          savedVote={savedVote}
           votes={v.votes}
           counts={v.counts}
           busy={guest.busy}

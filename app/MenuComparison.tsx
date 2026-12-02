@@ -10,6 +10,7 @@ type ComparisonProps = {
   onOpen: (venue: Venue) => void;
   onClose: () => void;
   feedback: ReactNode;
+  savedVote: { vote: Venue; selected: boolean } | null;
   votes: Venue[];
   counts: Record<Venue, number>;
   busy: boolean;
@@ -38,7 +39,7 @@ function MealSuggestion({ meal }: { meal: Meal }) {
   );
 }
 
-export default function MenuComparison({ venue, onOpen, onClose, votes, counts, busy, onVote, feedback }: ComparisonProps) {
+export default function MenuComparison({ venue, onOpen, onClose, votes, savedVote, counts, busy, onVote, feedback }: ComparisonProps) {
   const [diet, setDiet] = useState<Diet>("vegetarian");
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => {
@@ -48,6 +49,35 @@ export default function MenuComparison({ venue, onOpen, onClose, votes, counts, 
     if (!venue && element.open) element.close();
     if (venue) element.scrollTop = 0;
   }, [venue]);
+  const banner = useRef<HTMLDivElement>(null);
+  const lastAcknowledged = useRef(savedVote);
+  useEffect(() => {
+    if (lastAcknowledged.current === savedVote) return;
+    lastAcknowledged.current = savedVote;
+    if (!savedVote || venue !== savedVote.vote || !banner.current) return;
+
+    const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    banner.current.scrollIntoView({ block: "nearest", behavior: reduced ? "instant" : "smooth" });
+    if (!savedVote.selected || reduced || !Element.prototype.animate) return;
+
+    const animations = Array.from(banner.current.querySelectorAll<HTMLElement>("[data-foil]"), (fleck, i) => {
+      const angle = Math.PI * (.07 + .86 * i / 15);
+      const x = Math.cos(angle) * (50 + (i % 4) * 19);
+      const y = -Math.sin(angle) * (24 + (i % 5) * 11);
+      return fleck.animate([
+        { transform: "translate(0, 0) scale(.4)", opacity: 0 },
+        { transform: `translate(${x * .7}px, ${y}px) rotate(${i * 31}deg)`, opacity: 1, offset: .33 },
+        { transform: `translate(${x}px, ${y + 52}px) rotate(${i * 31 + 95}deg)`, opacity: 0 },
+      ], { duration: 1000 + (i % 4) * 100, delay: (i % 3) * 30, easing: "ease-out" });
+    });
+    return () => animations.forEach(animation => animation.cancel());
+  }, [savedVote, venue]);
+
+  const showConfirmation = votes.length > 0 || savedVote !== null;
+  const votedRestaurant = restaurants.find(item => votes.includes(item.id));
+  let acknowledgement = "Your RSVP is saved with no restaurant preference.";
+  if (votes.length === 2) acknowledgement = "Your RSVP and votes for both restaurants are saved.";
+  else if (votedRestaurant) acknowledgement = `Your RSVP and vote for ${votedRestaurant.name} are saved.`;
   const restaurant = restaurants.find(item => item.id === venue);
   const meals = restaurant?.meals[diet] ?? [];
   const selected = venue !== null && votes.includes(venue);
@@ -80,6 +110,18 @@ export default function MenuComparison({ venue, onOpen, onClose, votes, counts, 
               <span className={styles.tally} aria-live="polite" aria-atomic="true">{counts[restaurant.id]} {counts[restaurant.id]===1?"vote":"votes"}</span>
             </div>
             {feedback}
+            <div ref={banner} className={showConfirmation ? styles.confirmation : undefined}>
+              {showConfirmation && <span className={styles.foil} aria-hidden="true">
+                {Array.from({ length: 16 }, (_, i) => <i key={i} data-foil="" />)}
+              </span>}
+              <div role="status" aria-atomic="true">
+                {showConfirmation && <>
+                  <strong className={styles.confirmTitle}>You’re all done!</strong>
+                  <p>{acknowledgement}</p>
+                </>}
+              </div>
+              {showConfirmation && <button type="button" className={styles.done} onClick={onClose}>Done</button>}
+            </div>
             <div className={styles.links}><a href={restaurant.menuUrl} target="_blank" rel="noreferrer">À la carte menu</a><a href={restaurant.branchUrl} target="_blank" rel="noreferrer">Restaurant</a></div>
           </div>
         </div>
