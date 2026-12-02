@@ -267,9 +267,9 @@ export default function Invitation() {
                     <header className="letterhead">
                       <span>Jadzia</span><span>East London</span>
                     </header>
-                    <h1 ref={title} tabIndex={-1} className="salutation">You&apos;re Invited to my 26th birthday dinner!</h1>
-                    <p>I’d love you to join me for <em>Jadzia’s 26th birthday dinner</em> on <time dateTime="2026-12-12T20:00:00Z">Saturday 12 December 2026</time>, around 8 pm in East London.</p>
-                    <p>Come dress up, share a meal and celebrate Jadzia with us. There’ll be ten around the table, and I’d love you to be one of them.</p>
+                    <h1 ref={title} tabIndex={-1} className="salutation">You&apos;re Invited!</h1>
+                    <p>I’d love you to join me for <em>my 26th birthday dinner</em> on <time dateTime="2026-12-12T20:00:00Z">Saturday 12 December 2026</time>, around 8 pm in East London.</p>
+                    <p>Let&apos;s get dressed up, have a nice meal and have a fun night hehe! Can&apos;t wait to see everyone.</p>
                     <p className="letter-signoff">Love, <span>Jadzia</span></p>
                   </article>
                 </div>
